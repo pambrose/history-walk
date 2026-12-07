@@ -6,6 +6,24 @@ All notable changes to History Walk are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- CI: `github/codeql-action/upload-sarif` 4.39.5 (was 4.39.3), `zizmorcore/zizmor-action` 0.9.2 (was 0.8.1), and
+  `astral-sh/setup-uv` 10.4.0 (was 10.3.3).
+
+### Security
+
+- **The Docker image upgrades BusyBox to 1.37.0-r32 and OpenSSL to 3.5.10-r0** itself, as it does `zlib`, since the
+  `eclipse-temurin:25-jre-alpine` digest has not moved. They fix CVE-2026-140044 in BusyBox (with `busybox-binsh` and
+  `ssl_client`) and CVE-2026-107494 and CVE-2026-124709 in OpenSSL (`libcrypto3`, `libssl3`, and `openssl`), all HIGH,
+  on which Trivy failed the image from 2026-12-06. The server does its TLS in Java and never loads OpenSSL. Drop each
+  upgrade once a base digest ships it.
+- **The client's npm lock is resolved afresh**, which fixes a CRITICAL and seven HIGH advisories that failed the lock
+  scan: `cross-spawn` 7.1.2 (was 7.0.6, under webpack-cli), `http-proxy-middleware` 4.2.2 (was 4.2.1, under
+  webpack-dev-server), `ws` 8.23.1 (was 8.21.3 and 8.22.2), and, under Karma's socket.io, `engine.io` 6.6.13 (was
+  6.6.11) and `socket.io-adapter` 2.5.9 (was 2.5.8), whose new releases ask for the fixed `ws`. All of them belong to
+  the build and the client specs; none is in the bundle the page loads.
+
 ## [1.4.2] - 2026-11-24
 
 A maintenance release: a security update of the PostgreSQL JDBC driver, `make docker-clean`, and a fix for the volumes
