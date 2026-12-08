@@ -1,5 +1,47 @@
 # Release notes
 
+## History Walk 1.5.0 — Unreleased
+
+A platform release: the release candidates of KVision 10, Kotlin 2.5, and Kilua RPC that 1.4.0 moved to give way to
+their releases, and the Docker image gets fixes for new vulnerabilities. Nothing changes in the walk itself.
+
+### For teachers
+
+- **Nothing changes for you or your students.** The walk, the class pages, and the admin page work as in 1.4.2.
+
+### For administrators
+
+- **No new settings and no database changes**, and the page's interface with the server is unchanged, so open pages
+  aren't asked to reload: each picks up 1.5.0 at its next load. `make railway-redeploy` deploys both walks from the new
+  image and waits until each reports 1.5.0.
+- **Security fixes in the Docker image**: BusyBox 1.37.0-r32 and OpenSSL 3.5.10-r0, for three HIGH CVEs that Trivy
+  reports in 1.4.2's image since 2026-12-06. The server does its TLS in Java and never loads OpenSSL, but deploy 1.5.0
+  all the same.
+- **Coming from 1.3.3 or earlier?** Read 1.4.0's notes first: a page left open from 1.3.3 can't reach the new server
+  and must be reloaded by hand, so deploy outside class time. From 1.2.1 or earlier, the *Before you deploy* steps in
+  1.3.0's notes apply too.
+
+### For contributors
+
+- **KVision 10.0.0, Kotlin 2.5.0, and Kilua RPC 0.0.47**, the releases of 1.4.0's release candidates, with KSP 2.3.15.
+  Kilua's generated manager is still `IContentServiceManager`, so the RPC paths, and `apiVersion`, stay as they were.
+  The jQuery KVision brings is 4.1.0; Bootstrap stays 5.3.9.
+- **Kotlin/JS output stays `per-module`.** `per-file` output still gives the standard library an import cycle under
+  Kotlin 2.5.0, and the client specs die as they load. `./gradlew jsBrowserTest --rerun
+  -Pkotlin.js.ir.output.granularity=per-file` tries it again on a later Kotlin without editing `gradle.properties`.
+- **common-utils 6.0.0**, a major release that fixes the items of an OWASP security audit of the library. None of its
+  breaking changes (gRPC, the admin and metrics servers, content sources, and what 5.x deprecated) reaches the server,
+  which uses only `core-utils`, `ktor-server-utils`, and `exposed-utils`.
+- **The client's npm lock is resolved afresh**, which fixes a CRITICAL and seven HIGH advisories that failed the lock
+  scan, in `cross-spawn`, `http-proxy-middleware`, `ws`, `engine.io`, and `socket.io-adapter`. All of them belong to
+  the build and the client specs; none is in the bundle the page loads.
+- The Dockerfile upgrades BusyBox and OpenSSL itself, as it does `zlib`, since the base image's digest has not moved.
+  Drop each upgrade once a base digest ships it.
+- Ktor 3.6.2, MockK 1.14.13, kotlinter 5.7.1, and Gradle 9.9.3. The docs site builds with Zensical 0.1.5. CI:
+  `github/codeql-action/upload-sarif` 4.39.5, `zizmorcore/zizmor-action` 0.9.2, and `astral-sh/setup-uv` 10.4.0.
+
+**Full Changelog**: <https://github.com/pambrose/history-walk/compare/1.4.2...1.5.0>
+
 ## History Walk 1.4.2 — 2026-11-24
 
 A maintenance release: a security update of the PostgreSQL driver, and Docker housekeeping for contributors. Nothing

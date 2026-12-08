@@ -431,10 +431,11 @@ compare `master`'s counts before and after a merge. The issues left on `master` 
 
 ## Gotchas
 
-- `gradle.properties` sets `kotlin.js.ir.output.granularity=per-module`. Under Kotlin 2.5.0-RC, `per-file` (used
-  through 1.3.3) writes the stdlib as modules that import one another in a cycle, and the page dies as it loads them
-  (`VOID` undefined in `coreRuntime.mjs`'s `boxApply`), as do the client specs, before any spec runs. A later Kotlin
-  may fix it; re-test before going back.
+- `gradle.properties` sets `kotlin.js.ir.output.granularity=per-module`. Under Kotlin 2.5.0, as under 2.5.0-RC,
+  `per-file` (used through 1.3.3) writes the stdlib as modules that import one another in a cycle, and the page dies
+  as it loads them (`VOID` undefined in `coreRuntime.mjs`'s `boxApply`), as do the client specs, before any spec runs.
+  A later Kotlin may fix it; re-test before going back (`./gradlew jsBrowserTest --rerun
+  -Pkotlin.js.ir.output.granularity=per-file` tries it without editing the file).
 - An upgrade of Kilua RPC can rename its generated manager, and with it every RPC path (see Version check).
   `AuthRoutesTest` and `make docker-smoke` post to `/rpc/routeIContentServiceManager0`. A stale path there is a 404,
   not the 401 they check for, since `signedInApi` is a child route with no path of its own.

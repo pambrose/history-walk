@@ -1,6 +1,7 @@
 [versions]
-# Kotlin and JVM. Kotlin 2.5.0-RC since 1.4.0, as KVision 10.0.0-RC requires. Under it, Kotlin/JS's per-file output
-# crashes the page as the stdlib loads, so gradle.properties sets the granularity to per-module.
+# Kotlin and JVM. Kotlin 2.5 since 1.4.0 (2.5.0-RC, then 2.5.0 in 1.5.0), as KVision 10 requires. Under both,
+# Kotlin/JS's per-file output crashes the page as the stdlib loads, so gradle.properties sets the granularity to
+# per-module.
 kotlin = "2.5.0"
 jvm = "25"
 
