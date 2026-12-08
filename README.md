@@ -41,7 +41,7 @@ TEACHER_EMAILS=you@athenian.org
 Then:
 
 ```bash
-make db        # Postgres 18 in Docker on 127.0.0.1:5452, with the jermain and moses databases
+make db-start  # Postgres 18 in Docker on 127.0.0.1:5452, with the jermain and moses databases
 make server    # the server on :8080, rebuilt as you edit
 make client    # the page on :3000, with hot reload, proxying the server's routes; open http://localhost:3000
 make tests     # the JVM tests (Docker) and the client tests (Chrome)
@@ -132,7 +132,7 @@ The image holds only a Java 25 JRE and the fat jar, which is built outside Docke
 
 ```bash
 make docker-build   # ./gradlew jar, then docker build -> history-walk:<version> and history-walk:latest
-make db             # the local Postgres the container connects to
+make db-start       # the local Postgres the container connects to
 make docker-run     # serves http://localhost:8080 using .env
 ```
 

@@ -14,7 +14,7 @@ The build needs JDK 25 (`gradle/gradle-daemon-jvm.properties` pins the daemon to
 `make` with no target prints the help. The project `group` and `version` live in `gradle.properties`.
 
 ```bash
-make db                 # Postgres 18 in Docker (container history-walk, 127.0.0.1:5452) with the jermain and moses
+make db-start           # Postgres 18 in Docker (container history-walk, 127.0.0.1:5452) with the jermain and moses
                         # databases; a container made with another image, port, or data dir is made again, data kept
 make reset-jermain      # drop and recreate one database (reset-moses for the other); Flyway rebuilds the schema on next start
 make server             # Ktor on :8080, continuous rebuild (./gradlew jvmRun -t)
@@ -29,12 +29,14 @@ make zizmor             # audit .github (workflows, dependabot.yml) as the zizmo
 make ci                 # every CI gate but the Trivy scans: lint, zizmor, website-build, JVM and client tests, docker-build,
                         # docker-smoke
 make build              # clean + fat jar at build/libs/history-walk.jar (server + bundled JS client; no version)
-make docker-build       # fat jar, then image history-walk:<version>; make docker-run runs it with .env against make db
+make docker-build       # fat jar, then image history-walk:<version>; make docker-run runs it with .env against the
+                        # database make db-start serves
 make docker-scan        # docker-build, then Docker Scout lists the image's CVEs, every severity (gates nothing; CI's is Trivy)
 make docker-push        # fat jar, then buildx pushes pambrose/history-walk:<version> and :latest (amd64, arm64) to Docker Hub
 make docker-smoke       # start the image against a throwaway Postgres and check /ping, /version, /health, headers, the 401
 make docker-clean       # remove every history-walk image but VERSION's and latest, and Postgres volumes docker-smoke left
-                        # behind (DRY_RUN=true lists them); make db's container and data, and other projects', stay
+                        # behind (DRY_RUN=true lists them); the local database's container and data, and other
+                        # projects', stay
 make yarn-unlock        # rewrite the committed Kotlin/JS yarn lock after an npm dependency change (commit the result)
 make railway-restart    # restart the Jermain and Moses services on Railway (railway CLI), then wait for /version to change
 make railway-redeploy   # redeploy both from the newest Docker Hub image (after a release), then wait for its version
