@@ -25,6 +25,10 @@ CRITICAL vulnerabilities. No new settings and no database changes; the RPC paths
   Its breaking changes (TLS by default for gRPC channels, loopback by default for the admin and metrics servers, no
   redirects for content sources, and the removal of what 5.x deprecated) reach nothing the server uses: it takes only
   `core-utils`, `ktor-server-utils`, and `exposed-utils`, and compiles against 6.0.0 unchanged.
+- **`make db` is now `make db-start`, and `make stop-db` is `make db-stop`.** The old names are gone, so `make db`
+  stops with make's `No rule to make target`. `make reset-jermain` and `make reset-moses` start the database through
+  `db-start`, as they did through `db`. The README, AGENTS.md, and the docs site's database, development, and
+  deployment pages use the new names.
 - Ktor 3.6.2 (was 3.6.1), MockK 1.14.13 (was 1.14.12), kotlinter 5.7.1 (was 5.7.0), and Gradle 9.9.3 (was 9.9.2).
 - The docs site builds with Zensical 0.1.5 (was 0.1.3) and Python-Markdown 3.11.4 (was 3.11.3).
 - CI: `github/codeql-action/upload-sarif` 4.39.5 (was 4.39.3), `zizmorcore/zizmor-action` 0.9.2 (was 0.8.1), and

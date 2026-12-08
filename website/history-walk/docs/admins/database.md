@@ -66,13 +66,13 @@ Backups hold students' names, addresses, and reasons: store them as student reco
 
 ## Local databases
 
-`make db` starts Postgres 18 in Docker (container `history-walk`, data in `~/docker/volumes/history-walk`) and creates
-the `jermain` and `moses` databases if missing.
+`make db-start` starts Postgres 18 in Docker (container `history-walk`, data in `~/docker/volumes/history-walk`) and
+creates the `jermain` and `moses` databases if missing.
 
 | Command | Does |
 |---|---|
-| `make db` | Starts the container, creating it and the databases the first time. |
-| `make stop-db` | Stops it; the data is kept. |
+| `make db-start` | Starts the container, creating it and the databases the first time. |
+| `make db-stop` | Stops it; the data is kept. |
 | `make reset-jermain`, `make reset-moses` | Drops and recreates one database. Its data is lost; the next server start rebuilds the schema. |
 
 Connect with `psql -h localhost -U postgres jermain` (password `docker`), or `docker exec -it history-walk psql -U

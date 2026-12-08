@@ -23,6 +23,8 @@ their releases, and the Docker image gets fixes for new vulnerabilities. Nothing
 
 ### For contributors
 
+- **`make db` is now `make db-start`, and `make stop-db` is `make db-stop`.** The old names are gone: `make db` stops
+  with make's `No rule to make target`. `make reset-jermain` and `make reset-moses` still start the database first.
 - **KVision 10.0.0, Kotlin 2.5.0, and Kilua RPC 0.0.47**, the releases of 1.4.0's release candidates, with KSP 2.3.15.
   Kilua's generated manager is still `IContentServiceManager`, so the RPC paths, and `apiVersion`, stay as they were.
   The jQuery KVision brings is 4.1.0; Bootstrap stays 5.3.9.

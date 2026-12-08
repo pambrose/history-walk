@@ -1,7 +1,7 @@
 GRADLE         := ./gradlew
 GRADLE_VERSION ?= 9.9.3
 
-# One local Postgres instance holding both databases; override any of these, e.g. `make db DB_PORT=5433`.
+# One local Postgres instance holding both databases; override any of these, e.g. `make db-start DB_PORT=5433`.
 DATABASES    := jermain moses
 DB_CONTAINER ?= history-walk
 DB_IMAGE     ?= postgres:18
@@ -10,7 +10,8 @@ DB_PASSWORD  ?= docker
 DB_PORT      ?= 5452
 DB_DATA_DIR  ?= $(HOME)/docker/volumes/$(DB_CONTAINER)
 
-# Docker image of the server; `make docker-run` serves it on DOCKER_PORT against the DOCKER_DB database from `make db`.
+# Docker image of the server; `make docker-run` serves it on DOCKER_PORT against the DOCKER_DB database from
+# `make db-start`.
 VERSION      := $(shell sed -n 's/^version[[:space:]]*=[[:space:]]*//p' gradle.properties)
 DOCKER_IMAGE ?= history-walk
 DOCKER_PORT  ?= 8080
@@ -59,7 +60,7 @@ ZENSICAL     := $(abspath website/.venv/bin/zensical)
 
 .DEFAULT_GOAL := help
 
-.PHONY: help db reset-jermain reset-moses stop-db server client build clean \
+.PHONY: help db-start reset-jermain reset-moses db-stop server client build clean \
 		tests js-tests all-tests coverage lint format zizmor ci depends yarn-unlock \
 		docker-build docker-scan docker-push _docker-push docker-run docker-smoke docker-clean \
 		release-check release _confirm-release release-github  \
@@ -77,11 +78,11 @@ help: ## Show this help
 
 ##@ Development
 
-db: ## Start the Postgres instance and create the jermain and moses databases if missing
+db-start: ## Start the Postgres instance and create the jermain and moses databases if missing
 	@# Docker fixes a container's image, port and mounts when it creates it, and docker start keeps them, so a container
 	@# made with another DB_IMAGE, DB_PORT or DB_DATA_DIR is removed and created again. Its data is in the directory it
 	@# mounted, which is kept. The image is checked first, so an empty one never leaves the container removed.
-	@[ -n "$(DB_IMAGE)" ] || { echo "make db: DB_IMAGE is empty" >&2; exit 1; }
+	@[ -n "$(DB_IMAGE)" ] || { echo "make db-start: DB_IMAGE is empty" >&2; exit 1; }
 	@want="$(DB_IMAGE) 127.0.0.1:$(DB_PORT) $(DB_DATA_DIR)"; \
 	if docker container inspect $(DB_CONTAINER) >/dev/null 2>&1; then \
 		made=$$(docker inspect --format \
@@ -108,8 +109,8 @@ db: ## Start the Postgres instance and create the jermain and moses databases if
 		if docker exec $(DB_CONTAINER) pg_isready -q -h 127.0.0.1 -U $(DB_USER) 2>/dev/null; then ready=1; break; fi; \
 		sleep 1; \
 	done; \
-	[ -n "$$ready" ] || { echo "make db: Postgres in $(DB_CONTAINER) was not ready within a minute; its log ends:" >&2; \
-		docker logs --tail 30 $(DB_CONTAINER) >&2; exit 1; }
+	[ -n "$$ready" ] || { echo "make db-start: Postgres in $(DB_CONTAINER) was not ready within a minute;" \
+		"its log ends:" >&2; docker logs --tail 30 $(DB_CONTAINER) >&2; exit 1; }
 	@for db in $(DATABASES); do \
 		docker exec $(DB_CONTAINER) psql -U $(DB_USER) -tAc "SELECT 1 FROM pg_database WHERE datname = '$$db'" | grep -qx 1 \
 			|| docker exec $(DB_CONTAINER) createdb -U $(DB_USER) $$db || exit 1; \
@@ -119,15 +120,15 @@ db: ## Start the Postgres instance and create the jermain and moses databases if
 reset-jermain: ## Drop and recreate the jermain database (its data is lost; moses is untouched)
 reset-moses: ## Drop and recreate the moses database (its data is lost; jermain is untouched)
 
-# $* is the database name; the db prerequisite makes sure the instance is up and both databases exist.
-reset-jermain reset-moses: reset-%: db
+# $* is the database name; the db-start prerequisite makes sure the instance is up and both databases exist.
+reset-jermain reset-moses: reset-%: db-start
 	@docker exec $(DB_CONTAINER) dropdb -U $(DB_USER) --force $*
 	@docker exec $(DB_CONTAINER) createdb -U $(DB_USER) $*
 	@echo "Reset $*: the database is empty; Flyway rebuilds the schema on the next server start"
 
-stop-db: ## Stop the Postgres instance, and with it both databases (the data is kept)
+db-stop: ## Stop the Postgres instance, and with it both databases (the data is kept)
 	@if docker container inspect $(DB_CONTAINER) >/dev/null 2>&1; then \
-		docker stop $(DB_CONTAINER) >/dev/null && echo "Stopped $(DB_CONTAINER); make db starts it again"; \
+		docker stop $(DB_CONTAINER) >/dev/null && echo "Stopped $(DB_CONTAINER); make db-start starts it again"; \
 	else \
 		echo "No $(DB_CONTAINER) container to stop"; \
 	fi
@@ -234,7 +235,8 @@ _docker-push:
 
 # ENV_FILE is read as the shell reads it (so quoted values lose their quotes), then each of its variables is passed to the
 # container. Inside the container localhost is the container itself, so the database is reached through
-# host.docker.internal, and Google must send the browser back to the container's port. Start the database with make db.
+# host.docker.internal, and Google must send the browser back to the container's port. Start the database with
+# make db-start.
 docker-run: docker-build ## Run the image on DOCKER_PORT with ENV_FILE (.env), against the DOCKER_DB database (jermain)
 	@[ -f "$(ENV_FILE)" ] || { echo "$(ENV_FILE) not found: it supplies GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and the rest"; exit 1; }
 	@set -a && . "$(abspath $(ENV_FILE))" && set +a && \
@@ -292,8 +294,8 @@ docker-smoke: ## Start the image (make docker-build first) against a throwaway P
 	[ "$$status" = 401 ] || fail "an RPC call without a session got $$status, not 401"; \
 	echo "docker-smoke: $(DOCKER_IMAGE):$(VERSION) migrated an empty database and answered every check"
 
-# Removes what the Docker targets leave behind, and nothing else: make db's container and its data directory, the images
-# the build and the tests run on (DB_IMAGE, the JRE base), and other projects' images and volumes all stay.
+# Removes what the Docker targets leave behind, and nothing else: make db-start's container and its data directory, the
+# images the build and the tests run on (DB_IMAGE, the JRE base), and other projects' images and volumes all stay.
 # - make docker-build tags the image with VERSION, so each release left its own tag (about 100 MB apiece, apart from the
 #   layers they share): every DOCKER_IMAGE tag but VERSION's and latest goes.
 # - A release's push can keep a copy of the multi-arch image under DOCKER_REPO, as 1.3.3's did (the docker builder

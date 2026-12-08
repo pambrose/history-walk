@@ -26,7 +26,7 @@ ALLOW_SLIDE_ACCESS=true
 ```
 
 With a `localhost` callback, `SESSION_SECRET` may be left out: the server uses a fixed development secret and logs a
-warning. The database defaults (`postgres` / `docker`) match `make db`.
+warning. The database defaults (`postgres` / `docker`) match `make db-start`.
 
 `OAUTH_CALLBACK_URL` must match the port your browser uses: `3000` when you browse the `make client` dev server, `8080`
 when you run the server alone.
@@ -34,16 +34,17 @@ when you run the server alone.
 ## Running it
 
 ```bash
-make db        # Postgres 18 in Docker, with the jermain and moses databases
+make db-start  # Postgres 18 in Docker, with the jermain and moses databases
 make server    # the server on :8080, rebuilding as you edit
 make client    # the page on :3000, with hot reload, proxying the server's routes to :8080
 ```
 
 Then open `http://localhost:3000` and sign in.
 
-`make db` serves Postgres on `127.0.0.1:5452` (`DB_PORT`), not the usual 5432, which another local Postgres may hold.
-Docker fixes a container's image, port, and data directory when it makes it, so `make db` removes a container made
-with another `DB_IMAGE`, `DB_PORT`, or `DB_DATA_DIR` and makes it again. The data stays in the directory it mounted.
+`make db-start` serves Postgres on `127.0.0.1:5452` (`DB_PORT`), not the usual 5432, which another local Postgres may
+hold. Docker fixes a container's image, port, and data directory when it makes it, so `make db-start` removes a
+container made with another `DB_IMAGE`, `DB_PORT`, or `DB_DATA_DIR` and makes it again. The data stays in the
+directory it mounted.
 
 The dev server forwards `/auth`, the API, `/static`, and the teacher pages to the server
 (`webpack.config.d/proxy.js`). A new server route the browser loads directly must be added there.
