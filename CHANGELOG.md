@@ -6,7 +6,7 @@ All notable changes to History Walk are recorded here. The format follows
 
 ## [Unreleased]
 
-## [1.5.0] - Unreleased
+## [1.5.0] - 2026-12-07
 
 The app moves from the release candidates 1.4.0 took to their releases: KVision 10.0.0, Kotlin 2.5.0, and Kilua RPC
 0.0.47, with common-utils 6.0.0 and Ktor 3.6.2. The Docker image and the client's npm lock carry fixes for new HIGH and
