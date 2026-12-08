@@ -1,6 +1,6 @@
 # Release notes
 
-## History Walk 1.5.0 — Unreleased
+## History Walk 1.5.0 — 2026-12-07
 
 A platform release: the release candidates of KVision 10, Kotlin 2.5, and Kilua RPC that 1.4.0 moved to give way to
 their releases, and the Docker image gets fixes for new vulnerabilities. Nothing changes in the walk itself.
