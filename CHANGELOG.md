@@ -6,8 +6,27 @@ All notable changes to History Walk are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.5.0] - Unreleased
+
+The app moves from the release candidates 1.4.0 took to their releases: KVision 10.0.0, Kotlin 2.5.0, and Kilua RPC
+0.0.47, with common-utils 6.0.0 and Ktor 3.6.2. The Docker image and the client's npm lock carry fixes for new HIGH and
+CRITICAL vulnerabilities. No new settings and no database changes; the RPC paths are unchanged, and so is `apiVersion`
+(1.1.0).
+
 ### Changed
 
+- **KVision 10.0.0, Kotlin 2.5.0, and Kilua RPC 0.0.47** (were 10.0.0-RC, 2.5.0-RC, and 0.0.47-RC), with KSP 2.3.15
+  (was 2.3.14). Kilua's generated manager is still `IContentServiceManager`, so the RPC paths are 1.4.x's. The page's
+  Bootstrap stays 5.3.9, and the jQuery KVision brings is 4.1.0 (was 4.0.0).
+- **Kotlin/JS output stays `per-module`.** Under Kotlin 2.5.0, as under 2.5.0-RC, `per-file` output gives the standard
+  library's modules an import cycle, and the client specs die as they load (`VOID` undefined in `coreRuntime.mjs`'s
+  `boxApply`).
+- **common-utils 6.0.0** (was 5.3.0), a major release that fixes the items of an OWASP security audit of the library.
+  Its breaking changes (TLS by default for gRPC channels, loopback by default for the admin and metrics servers, no
+  redirects for content sources, and the removal of what 5.x deprecated) reach nothing the server uses: it takes only
+  `core-utils`, `ktor-server-utils`, and `exposed-utils`, and compiles against 6.0.0 unchanged.
+- Ktor 3.6.2 (was 3.6.1), MockK 1.14.13 (was 1.14.12), kotlinter 5.7.1 (was 5.7.0), and Gradle 9.9.3 (was 9.9.2).
+- The docs site builds with Zensical 0.1.5 (was 0.1.3) and Python-Markdown 3.11.4 (was 3.11.3).
 - CI: `github/codeql-action/upload-sarif` 4.39.5 (was 4.39.3), `zizmorcore/zizmor-action` 0.9.2 (was 0.8.1), and
   `astral-sh/setup-uv` 10.4.0 (was 10.3.3).
 
@@ -552,7 +571,8 @@ the original classroom app; [History](#history) at the end tells the story in or
   CI (#5, #7); five waves of fixes from a code review of 24 issues (#9–#12, #14); the admin page's student view
   (#13); `make docker-push` and version 1.1.0 (#16); and the documentation site (#17).
 
-[Unreleased]: https://github.com/pambrose/history-walk/compare/1.4.2...HEAD
+[Unreleased]: https://github.com/pambrose/history-walk/compare/1.5.0...HEAD
+[1.5.0]: https://github.com/pambrose/history-walk/compare/1.4.2...1.5.0
 [1.4.2]: https://github.com/pambrose/history-walk/compare/1.4.1...1.4.2
 [1.4.1]: https://github.com/pambrose/history-walk/compare/1.4.0...1.4.1
 [1.4.0]: https://github.com/pambrose/history-walk/compare/1.3.3...1.4.0
