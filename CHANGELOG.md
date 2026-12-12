@@ -6,6 +6,11 @@ All notable changes to History Walk are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Flyway 13.14.0 (was 13.13.0) and Gradle 9.9.4 (was 9.9.3).
+- The docs site builds with Zensical 0.1.6 (was 0.1.5).
+
 ## [1.5.0] - 2026-12-07
 
 The app moves from the release candidates 1.4.0 took to their releases: KVision 10.0.0, Kotlin 2.5.0, and Kilua RPC
