@@ -1,5 +1,5 @@
 GRADLE         := ./gradlew
-GRADLE_VERSION ?= 9.9.3
+GRADLE_VERSION ?= 9.9.4
 
 # One local Postgres instance holding both databases; override any of these, e.g. `make db-start DB_PORT=5433`.
 DATABASES    := jermain moses
