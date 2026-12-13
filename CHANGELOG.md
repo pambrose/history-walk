@@ -10,6 +10,7 @@ All notable changes to History Walk are recorded here. The format follows
 
 - Flyway 13.14.0 (was 13.13.0) and Gradle 9.9.4 (was 9.9.3).
 - The docs site builds with Zensical 0.1.6 (was 0.1.5).
+- CI: `astral-sh/setup-uv` 10.4.2 (was 10.4.0).
 
 ## [1.5.0] - 2026-12-07
 
