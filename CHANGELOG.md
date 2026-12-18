@@ -24,6 +24,8 @@ All notable changes to History Walk are recorded here. The format follows
 - CI: Tests, Lint, Docker Image, Security, and zizmor run on `develop` as well as `master`, and save the Gradle cache on
   both; the Monday cleanup keeps the newest Trivy database of each. Dependabot's version updates go to `develop`.
   `BranchWorkflowTest` pins all of it.
+- CI: `gradle/actions` 6.5.0 (was 6.4.1), `github/codeql-action` 4.39.6 (was 4.39.5), and
+  `Mattraks/delete-workflow-runs` 2.1.1 (was 2.1.0).
 
 ## [1.5.1] - 2026-12-18
 
