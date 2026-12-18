@@ -9,7 +9,7 @@
 [![Release](https://img.shields.io/github/v/release/pambrose/history-walk)](https://github.com/pambrose/history-walk/releases)
 [![Docs](https://img.shields.io/badge/docs-pambrose.github.io-blue)](https://pambrose.github.io/history-walk/)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.5.0--RC-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Java](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk&logoColor=white)](https://openjdk.org/projects/jdk/25/)
 
 A choose-your-own-path history scenario for Athenian students: a student makes the decisions of a person escaping

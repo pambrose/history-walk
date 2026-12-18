@@ -5,7 +5,7 @@
 Two numbers in `gradle.properties` describe a release:
 
 `version`
-:   The release, such as `1.5.1`. `/version` reports it, the page logs it in the browser's console, and it tags the
+:   The release, such as `1.5.2`. `/version` reports it, the page logs it in the browser's console, and it tags the
     Docker image. Bump it for every release.
 
 `apiVersion`
@@ -18,7 +18,7 @@ Two numbers in `gradle.properties` describe a release:
 ## Shipping a release
 
 1. Bump `version` in `gradle.properties` (and `apiVersion`, if the interface changed), and add the version's sections
-   to `CHANGELOG.md` (`## [1.5.1] - <date>`) and `RELEASE_NOTES.md` (`## History Walk 1.5.1 — <date>`, ending with a
+   to `CHANGELOG.md` (`## [1.5.2] - <date>`) and `RELEASE_NOTES.md` (`## History Walk 1.5.2 — <date>`, ending with a
    `**Full Changelog**:` link). Merge it all to `develop`, where [pull requests go](development.md#branches), with CI
    green.
 2. On an up-to-date `develop`, run `make release-check`. It publishes nothing; it lists every reason the checkout
@@ -37,7 +37,7 @@ Two numbers in `gradle.properties` describe a release:
    After a yes it runs a clean build and the CI gates (`make ci`, all but the Trivy scans, which CI runs), then asks
    once more.
    Then it pushes the image to Docker Hub (`pambrose/history-walk:<version>` and `:latest`, amd64 and arm64), built
-   from the jar `make ci` just tested, and creates the GitHub release: tag `1.5.1`, title `v1.5.1`, and the version's
+   from the jar `make ci` just tested, and creates the GitHub release: tag `1.5.2`, title `v1.5.2`, and the version's
    section of `RELEASE_NOTES.md` as its notes. If the checkout changes while `make ci` runs, it publishes nothing.
    Last, it fast-forwards `master` to the release, which publishes this site from it. That push is never forced, and
    GitHub lets only an administrator make it.

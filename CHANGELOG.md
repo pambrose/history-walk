@@ -6,6 +6,12 @@ All notable changes to History Walk are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-18
+
+A release of the project rather than the app: pull requests now wait on a `develop` branch, and `master` holds the last
+release. The server and the page are 1.5.1's, under a new version number. No new settings and no database changes;
+`apiVersion` stays 1.1.0.
+
 ### Added
 
 - `make release-promote` fast-forwards `master` to the release, the last step of `make release`. Run alone, it finishes
@@ -27,6 +33,10 @@ All notable changes to History Walk are recorded here. The format follows
 - Kotest 6.3.0 (was 6.2.7), which runs the tests and isn't in the server's jar.
 - CI: `gradle/actions` 6.5.0 (was 6.4.1), `github/codeql-action` 4.39.6 (was 4.39.5), and
   `Mattraks/delete-workflow-runs` 2.1.1 (was 2.1.0).
+
+### Fixed
+
+- The README's Kotlin badge says 2.5.0, which the build has used since 1.5.0, rather than 2.5.0-RC.
 
 ## [1.5.1] - 2026-12-18
 
@@ -623,7 +633,8 @@ the original classroom app; [History](#history) at the end tells the story in or
   CI (#5, #7); five waves of fixes from a code review of 24 issues (#9–#12, #14); the admin page's student view
   (#13); `make docker-push` and version 1.1.0 (#16); and the documentation site (#17).
 
-[Unreleased]: https://github.com/pambrose/history-walk/compare/1.5.1...HEAD
+[Unreleased]: https://github.com/pambrose/history-walk/compare/1.5.2...HEAD
+[1.5.2]: https://github.com/pambrose/history-walk/compare/1.5.1...1.5.2
 [1.5.1]: https://github.com/pambrose/history-walk/compare/1.5.0...1.5.1
 [1.5.0]: https://github.com/pambrose/history-walk/compare/1.4.2...1.5.0
 [1.4.2]: https://github.com/pambrose/history-walk/compare/1.4.1...1.4.2
