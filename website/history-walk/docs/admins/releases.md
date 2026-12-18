@@ -89,10 +89,8 @@ A fix the last release can't wait for goes to `master`, since `develop` holds wo
     the next release can fast-forward `master` again. That release's list of commits marks the merge inside the branch
     with a `!`, since no pull request was merged as that commit.
 
-!!! warning "Don't open that pull request from `master` itself"
-
-    `master` is behind `develop`, so GitHub won't merge it, and its **Update branch** button would merge `develop` into
-    `master`.
+Don't open that pull request from `master` itself: `master` is behind `develop`, so GitHub won't merge it, and its
+**Update branch** button would merge `develop` into `master`.
 
 A hotfix's image scan can fail on a vulnerability in the base image that `develop` has already fixed. Bring that commit
 into the hotfix (`git cherry-pick -x <commit>`).

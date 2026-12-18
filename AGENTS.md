@@ -49,7 +49,7 @@ make release           # release-check, ask about release-commits' list, clean +
                        # then make release-github
 make release-github    # create VERSION's GitHub release (tag X, title vX), checking the image's revision, then make
                        # release-promote; finishes a make release that stopped after the push
-make release-promote   # fast-forward master to VERSION's release tag, never forced; finishes one that stopped there
+make release-promote   # fast-forward master to VERSION's release tag, without force; finishes one that stopped there
 make website-serve      # the Zensical docs site (website/history-walk) at localhost:8000, rebuilt on every save
 make website-build      # build the docs site into website/history-walk/site, failing on any warning
 make website-clean      # remove the built docs site and Zensical's cache
@@ -415,13 +415,12 @@ private.
 other checks do (see Branches); `docker.yml` runs `make
 docker-build` and `make docker-smoke`, which starts the image against a throwaway Postgres and checks `/ping`,
 `/version`, `/health`, the page shell's `Cache-Control`, and a 401 for an unsigned RPC call; `security.yml` builds the image and
-has Trivy scan it (the Alpine and JRE layers and the fat jar's libraries) on those pushes and pull requests and, on
-`master`, every Monday, since the digest-pinned base means a new CVE changes nothing in the repository: a HIGH or
-CRITICAL vulnerability with a fix fails the job, both branches' and the weekly runs upload their findings to code
-scanning (from a job of their own,
+has Trivy scan it (the Alpine and Java layers and the fat jar's libraries) on those pushes and pull requests and every
+Monday, since the digest-pinned base means a new CVE changes nothing in the repository: a HIGH or CRITICAL vulnerability
+with a fix fails the job, pushes and weekly runs upload their findings to code scanning (from a job of their own,
 `image-scan-upload`, so the build never runs with a token that can write there), and `make release-check` requires its
 `image-scan` to have passed for the release commit (`RELEASE_CHECKS`) within 7 days (`SCAN_MAX_AGE_DAYS`), since the
-weekly run never scans `develop`: `gh workflow run security.yml --ref develop` does. Its `lock-scan` job
+weekly run scans `master` alone: `gh workflow run security.yml --ref develop` scans `develop`. Its `lock-scan` job
 scans the client's npm lock the same way, since the image scan cannot see inside the webpacked bundle, fails on a
 fixable HIGH or CRITICAL vulnerability, and is a release check too. A finding is fixed by a fresh resolution (move
 `.kotlin-js-store/yarn.lock` aside, then `make yarn-unlock`; a plain `make yarn-unlock` keeps every unchanged
@@ -436,7 +435,7 @@ the JVM libraries, in two jobs so that Gradle never runs with a write token (`ge
 `contents: write` and runs no repository code);
 `cleanup-runs.yml` deletes runs older than 30 days every Monday, keeping each workflow's most recent
 run (uploaded reports expire after 30 days, `retention-days`), and every Trivy database in the Actions cache but
-the newest of `develop` and of `master` (about 1 GB each, one per day scanned); `website.yml` builds the docs site with
+the newest of `develop` and of `master` (each about a gigabyte, one per day scanned); `website.yml` builds the docs site with
 `make website-build` when `website/` changes, as a check on pull requests, and on `master` alone deploys it to GitHub
 Pages
 (`https://pambrose.github.io/history-walk/`, which needs Settings → Pages → Source set to GitHub Actions).
