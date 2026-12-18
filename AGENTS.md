@@ -388,8 +388,9 @@ docker-build` and `make docker-smoke`, which starts the image against a throwawa
 `/version`, `/health`, the page shell's `Cache-Control`, and a 401 for an unsigned RPC call; `security.yml` builds the image and
 has Trivy scan it (the Alpine and JRE layers and the fat jar's libraries) on pushes and pull requests to master and every
 Monday, since the digest-pinned base means a new CVE changes nothing in the repository: a HIGH or CRITICAL vulnerability
-with a fix fails the job, master's and the weekly runs upload their findings to code scanning, and `make
-release-check` requires its `image-scan` to have passed for the release commit (`RELEASE_CHECKS`). Its `lock-scan` job
+with a fix fails the job, master's and the weekly runs upload their findings to code scanning (from a job of their own,
+`image-scan-upload`, so the build never runs with a token that can write there), and `make release-check` requires its
+`image-scan` to have passed for the release commit (`RELEASE_CHECKS`). Its `lock-scan` job
 scans the client's npm lock the same way, since the image scan cannot see inside the webpacked bundle, fails on a
 fixable HIGH or CRITICAL vulnerability, and is a release check too. A finding is fixed by a fresh resolution (move
 `.kotlin-js-store/yarn.lock` aside, then `make yarn-unlock`; a plain `make yarn-unlock` keeps every unchanged
@@ -400,10 +401,12 @@ mocha sits under a workspace package, and a bare `mocha/glob` matches nothing, t
 `build/js/node_modules` after re-locking. `rootPackageJson` does not see a changed resolution, so delete `build/js`
 before re-locking; `zizmor.yml` audits
 `.github` changes; `lint.yml` runs `make lint`; `dependency-graph.yml` submits `jvmRuntimeClasspath` so Dependabot sees
-the JVM libraries; `cleanup-runs.yml` deletes runs older than 30 days every Monday, keeping each workflow's most recent
-run (uploaded reports expire after 30 days, `retention-days`), and every Trivy database in the Actions cache but
-master's newest (about 1 GB each, one per day scanned); `website.yml` builds the docs site with `make website-build` when
-`website/` changes, as a check on pull requests, and on master deploys it to GitHub Pages
+the JVM libraries, in two jobs so that Gradle never runs with a write token (`generate` runs it read-only, `submit` has
+`contents: write` and runs no repository code); `cleanup-runs.yml` deletes runs older than 30 days every Monday,
+keeping each workflow's most recent run (uploaded reports expire after 30 days, `retention-days`), and every Trivy
+database in the Actions cache but master's newest (about 1 GB each, one per day scanned); `website.yml` builds the
+docs site with `make website-build` when `website/` changes, as a check on pull requests, and on master deploys it to
+GitHub Pages
 (`https://pambrose.github.io/history-walk/`, which needs Settings → Pages → Source set to GitHub Actions).
 `dependabot.yml` proposes action updates and new digests for the Dockerfile's base image (pinned by digest, tag kept)
 weekly, 7 days after each release, but for the JVM libraries only security updates (`open-pull-requests-limit: 0`; `make

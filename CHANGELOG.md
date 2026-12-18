@@ -12,6 +12,10 @@ All notable changes to History Walk are recorded here. The format follows
   kotlinter 6.0.0 (was 5.7.1), and Gradle 9.9.4 (was 9.9.3).
 - The docs site builds with Zensical 0.1.7 (was 0.1.5) and PyMdown Extensions 14.0 (was 13.1.2).
 - CI: `astral-sh/setup-uv` 10.4.2 (was 10.4.0).
+- CI: the dependency graph workflow runs Gradle in a read-only job and submits the graph from a second one, so the build
+  never holds a token that can write to the repository.
+- CI: the Security workflow's `image-scan` job builds and scans the image with read access only, and a new
+  `image-scan-upload` job sends its findings to code scanning.
 
 ## [1.5.0] - 2026-12-07
 
