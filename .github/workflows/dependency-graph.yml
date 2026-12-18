@@ -4,6 +4,10 @@ name: Dependency Graph
 # library, so no alert or security update fires for anything the server ships. This submits the libraries in the
 # server's jar (jvmRuntimeClasspath) on each push to master. Test and build tooling is left out: it never runs in
 # production, and its alerts would bury the ones that matter.
+#
+# Two jobs, so that the build never holds a write token: generate runs Gradle, and with it every plugin and library the
+# build loads, with read access only, and hands the graph over as an artifact; submit has the write access the
+# dependency submission API needs, and runs no code from the repository.
 
 on:
   push:
@@ -17,12 +21,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  submit:
-    name: Submit the server's runtime dependencies
+  generate:
+    name: List the server's runtime dependencies
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      contents: write # the dependency submission API writes the graph
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,6 +38,26 @@ jobs:
           java-version: 25
 
       - uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        env:
+          # GitHub keeps the newest graph of each correlator, which is otherwise named for this job. This is the name
+          # used when one job, submit, did both, so each graph goes on replacing the last rather than adding to it.
+          GITHUB_DEPENDENCY_GRAPH_JOB_CORRELATOR: dependency_graph-submit
         with:
-          dependency-graph: generate-and-submit
+          dependency-graph: generate-and-upload
           dependency-graph-include-configurations: '^jvmRuntimeClasspath$'
+          artifact-retention-days: 1 # only submit reads it
+
+  submit:
+    name: Submit the server's runtime dependencies
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # the dependency submission API writes the graph
+    steps:
+      # Downloads this run's graph and submits it, without running Gradle. No checkout, and no Gradle cache: the job
+      # takes nothing from the build but the graph.
+      - uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          dependency-graph: download-and-submit
+          cache-disabled: true
