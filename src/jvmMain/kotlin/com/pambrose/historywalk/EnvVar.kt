@@ -64,15 +64,21 @@ enum class EnvVar(
       default: Boolean,
     ): Boolean =
       when (raw?.trim()?.lowercase()) {
-        null, "" -> default
+        null, "" -> {
+          default
+        }
 
-        "true" -> true
+        "true" -> {
+          true
+        }
 
-        "false" -> false
+        "false" -> {
+          false
+        }
 
-        else -> throw IllegalArgumentException(
-          "$name is \"$raw\": set it to true or false, or leave it unset for $default",
-        )
+        else -> {
+          throw IllegalArgumentException("$name is \"$raw\": set it to true or false, or leave it unset for $default")
+        }
       }
 
     /** The number setting [name] holds as [raw], which must be a whole number in [range]. */
