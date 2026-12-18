@@ -8,8 +8,9 @@ All notable changes to History Walk are recorded here. The format follows
 
 ### Changed
 
-- Flyway 13.14.0 (was 13.13.0) and Gradle 9.9.4 (was 9.9.3).
-- The docs site builds with Zensical 0.1.6 (was 0.1.5).
+- Ktor 3.6.3 (was 3.6.2), Exposed 1.6.2 (was 1.6.1), Flyway 13.15.0 (was 13.13.0), Logback 1.6.10 (was 1.6.8),
+  kotlinter 6.0.0 (was 5.7.1), and Gradle 9.9.4 (was 9.9.3).
+- The docs site builds with Zensical 0.1.7 (was 0.1.5) and PyMdown Extensions 14.0 (was 13.1.2).
 - CI: `astral-sh/setup-uv` 10.4.2 (was 10.4.0).
 
 ## [1.5.0] - 2026-12-07
