@@ -33,6 +33,9 @@ The site is published to GitHub Pages, at <https://pambrose.github.io/history-wa
 - A push to `master` that changes anything under `website/`, `llms.txt`, `RELEASE_NOTES.md` (the site's Release notes
   page is a link to it), the `Makefile` (which holds the build's commands), or the workflow builds the site with
   `make website-build` and deploys it. **Run workflow** on the workflow's Actions page publishes it by hand.
+  `master` holds the last release, so the site describes what the walks run: a change merged to `develop` is published
+  when `make release` fast-forwards `master` to it. A docs fix that can't wait goes to `master` as a
+  [hotfix](releases.md#hotfixes), and is published when it merges.
 - A pull request that changes any of those gets the same build as a check, so a broken link fails the pull request; it
   publishes nothing.
 - Deploys run one at a time and are never cancelled halfway.

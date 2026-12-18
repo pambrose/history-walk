@@ -6,6 +6,25 @@ All notable changes to History Walk are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `make release-promote` fast-forwards `master` to the release, the last step of `make release`. Run alone, it finishes
+  a release that stopped just before it. The push is never forced.
+- A **Base Branch** workflow fails a pull request into `master` from any branch but a `hotfix/` one.
+
+### Changed
+
+- **Pull requests go to a new `develop` branch, and `master`, the default branch, holds the last release.** The docs
+  site is published from `master`, so it describes what the walks run. `make release` cuts a release from `develop`
+  (`RELEASE_BRANCH`), and `make release-check` refuses one that `master` could not fast-forward to. A fix the last
+  release can't wait for goes to `master` from a `hotfix/` branch, released with `make release RELEASE_BRANCH=master`,
+  and `master` is then merged back into `develop` (the docs site's Releases and updates page, Hotfixes).
+- `make release-check` wants the release commit's `image-scan` and `lock-scan` to have passed in the last 7 days
+  (`SCAN_MAX_AGE_DAYS`): the weekly scan runs on `master`, so a commit on `develop` is scanned only when it is pushed.
+- CI: Tests, Lint, Docker Image, Security, and zizmor run on `develop` as well as `master`, and save the Gradle cache on
+  both; the Monday cleanup keeps the newest Trivy database of each. Dependabot's version updates go to `develop`.
+  `BranchWorkflowTest` pins all of it.
+
 ## [1.5.1] - 2026-12-18
 
 A maintenance release: library updates, a look at the commits before `make release` builds anything, and CI builds that

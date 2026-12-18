@@ -66,28 +66,29 @@ as coverage grows; never lower it to let a change through.
 
 ## Continuous integration
 
-GitHub Actions runs these on every push to `master` and every pull request:
+GitHub Actions runs these on every push to `develop` or `master` and every pull request into either:
 
 | Workflow | Checks |
 |---|---|
 | Tests | The server's tests with coverage and the floor, and the page's tests in Chrome. |
 | Lint | `make lint`. |
 | Docker Image | Builds the jar and the image, and runs the smoke test. |
-| Security | Builds the image and scans it with Trivy (Alpine, the Java runtime, and every library in the jar), and scans the client's npm lock (the packages webpacked into the page), each failing on a HIGH or CRITICAL vulnerability that has a fix. It also runs every Monday, since a newly published vulnerability changes nothing in the repository. The findings from `master` and the weekly run, including those with no fix yet, appear under **Security → Code scanning**. |
+| Security | Builds the image and scans it with Trivy (Alpine, the Java runtime, and every library in the jar), and scans the client's npm lock (the packages webpacked into the page), each failing on a HIGH or CRITICAL vulnerability that has a fix. It also runs every Monday, on `master`, the last release, since a newly published vulnerability changes nothing in the repository. The findings from both branches and the weekly run, including those with no fix yet, appear under **Security → Code scanning**. |
 | zizmor | Audits the workflow files, when they change. |
-| Website | Builds the docs site when `website/`, `llms.txt`, `RELEASE_NOTES.md`, or the `Makefile` changes; on `master`, publishes it to GitHub Pages. |
+| Base Branch | On pull requests only: fails one into `master` from any branch but a `hotfix/` one (see [Branches](#branches)). |
+| Website | Builds the docs site when `website/`, `llms.txt`, `RELEASE_NOTES.md`, or the `Makefile` changes, on pull requests and pushes to `master`; on `master`, publishes it to GitHub Pages. |
 
 And these on their own:
 
 | Workflow | Does |
 |---|---|
 | Dependency Graph | On each push to `master`, reports the Java libraries to GitHub, so Dependabot can raise security alerts for them. |
-| Clean Up Workflow Runs | Every Monday, deletes the runs, and their logs, that are more than 30 days old, keeping each workflow's most recent run whatever its age, and every Trivy database saved in the Actions cache but `master`'s newest (about 1 GB each). **Run workflow** with *dry run* lists what it would delete. |
+| Clean Up Workflow Runs | Every Monday, deletes the runs, and their logs, that are more than 30 days old, keeping each workflow's most recent run whatever its age, and every Trivy database saved in the Actions cache but the newest of `develop` and of `master` (about 1 GB each). **Run workflow** with *dry run* lists what it would delete. |
 
 The Tests and Lint runs upload their reports as artifacts (test results, coverage, and lint reports), which you can
 download from the run's page for 30 days; then they expire by themselves.
 
-All actions are pinned to commit hashes, and Dependabot proposes their updates.
+All actions are pinned to commit hashes, and Dependabot proposes their updates, as pull requests into `develop`.
 
 Two GitHub apps, set up on their own sites rather than in the repository, also check every pull request. GitGuardian
 looks for committed secrets. Codacy Static Code Analysis fails a pull request that adds any issue, such as a public
@@ -95,10 +96,33 @@ class or function with no KDoc comment, or a Markdown list with no blank line be
 request's page at [app.codacy.com](https://app.codacy.com/gh/pambrose/history-walk); with the Codacy Cloud CLI,
 `codacy pull-request <number>` lists them.
 
-## Merging to master
+## Branches
 
-GitHub merges a pull request to `master` once the required checks pass and someone other than the author of its latest
-push has approved it. A new push cancels an earlier approval.
+Pull requests go to `develop`, where every change waits for the next release. `master` holds the last release: it is the
+default branch, the one GitHub shows visitors, and this site is published from it. Only two things move it:
+
+- `make release`, which is cut from `develop` and ends by fast-forwarding `master` to the release.
+- A [hotfix](releases.md#hotfixes), a pull request into `master` from a branch named `hotfix/…`, for a fix the last
+  release can't wait for.
+
+So branch from `develop`, and name it as the pull request's base, since GitHub offers `master`:
+
+```bash
+git fetch origin
+git switch --no-track -c <branch> origin/develop
+# ...commit, push...
+gh pr create --base develop
+```
+
+The Base Branch check fails a pull request opened against `master` by mistake; `gh pr edit <number> --base develop`
+moves it. Dependabot's version updates go to `develop` by themselves, but its security updates always open against
+`master`, so move those the same way. Never merge, squash, or rebase `develop` into `master`: their histories would
+part, and the next release could not fast-forward it.
+
+## Merging a pull request
+
+GitHub merges a pull request, into either branch, once the required checks pass and someone other than the author of its
+latest push has approved it. A new push cancels an earlier approval.
 
 An administrator can merge without a review, their own pull requests included: `gh pr merge <number> --squash --admin`,
 or the bypass option on the pull request's page. That skips the required checks too, so wait for them to pass first.

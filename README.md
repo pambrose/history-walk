@@ -169,13 +169,17 @@ A host that runs containers can run the image `make docker-push` publishes; the 
 
 ### Releasing
 
+Pull requests go to `develop`; `master` holds the last release, and moves only with the next one or a `hotfix/` branch
+([Branches](https://pambrose.github.io/history-walk/admins/development/#branches)).
+
 `version` in `gradle.properties` is the release. Add its sections to `CHANGELOG.md` and `RELEASE_NOTES.md`, merge to
-`master`, and once CI passes:
+`develop`, and once CI passes, on an up-to-date `develop`:
 
 ```bash
 make release-check   # lists every reason this checkout can't be released yet; publishes nothing
 make release-commits # lists the commits since the last release and who merged them; builds nothing
-make release         # asks about those commits, runs make ci, asks again, pushes the image, creates the GitHub release
+make release         # asks about those commits, runs make ci, asks again, pushes the image, creates the GitHub release,
+                     # fast-forwards master to it
 ```
 
 The GitHub release is tagged with the version (`X.Y.Z`), titled with a `v` (`vX.Y.Z`), and takes its notes from the

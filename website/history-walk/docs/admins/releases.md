@@ -19,12 +19,17 @@ Two numbers in `gradle.properties` describe a release:
 
 1. Bump `version` in `gradle.properties` (and `apiVersion`, if the interface changed), and add the version's sections
    to `CHANGELOG.md` (`## [1.5.1] - <date>`) and `RELEASE_NOTES.md` (`## History Walk 1.5.1 — <date>`, ending with a
-   `**Full Changelog**:` link). Merge it all to `master`, with CI green.
-2. On an up-to-date `master`, run `make release-check`. It publishes nothing; it lists every reason the checkout
+   `**Full Changelog**:` link). Merge it all to `develop`, where [pull requests go](development.md#branches), with CI
+   green.
+2. On an up-to-date `develop`, run `make release-check`. It publishes nothing; it lists every reason the checkout
    can't be released yet: a dirty tree, another branch, a commit not on GitHub, a missing changelog or release-notes
    section, a tag or GitHub release that already exists, CI that hasn't passed for the commit (the Tests, Lint, Docker
    Image, and Security workflows must all have run, the Security workflow's scans of the image and of the client's npm
-   lock included), Docker not running, or the version already on Docker Hub.
+   lock included), Docker not running, or the version already on Docker Hub. Two more come of the two branches:
+    - `master` has a commit `develop` lacks, so it can't fast-forward to the release: merge the
+      [hotfix](#hotfixes) back first.
+    - A scan last passed more than 7 days ago. The weekly scan runs on `master`, so a commit on `develop` is scanned
+      only when it is pushed. `gh workflow run security.yml --ref develop` scans it again.
 3. Run `make release`. It runs `release-check` again, then lists every commit since the last release with its pull
    request and who merged it, and asks whether you recognize them all. A commit marked `!` is one you did not merge
    through a pull request: answer no, and read it on GitHub before building anything, since a build runs its code on
@@ -34,14 +39,61 @@ Two numbers in `gradle.properties` describe a release:
    Then it pushes the image to Docker Hub (`pambrose/history-walk:<version>` and `:latest`, amd64 and arm64), built
    from the jar `make ci` just tested, and creates the GitHub release: tag `1.5.1`, title `v1.5.1`, and the version's
    section of `RELEASE_NOTES.md` as its notes. If the checkout changes while `make ci` runs, it publishes nothing.
+   Last, it fast-forwards `master` to the release, which publishes this site from it. That push is never forced, and
+   GitHub lets only an administrator make it.
    If the GitHub release fails after the push (`gh` signed out, the network), run `make release-github` to finish it:
-   it checks that the image on Docker Hub was built from the current commit, then creates the release.
+   it checks that the image on Docker Hub was built from the current commit, then creates the release and moves
+   `master`. If only `master` is left to move, run `make release-promote`.
    GitHub keeps a published release as it is: its tag can't be moved, and the version can't be used again, even once
    the release is deleted. Its title and notes can still be edited. Fix a bad release with a new version.
 4. Deploy each walk: on Railway, `make railway-redeploy` pulls the new image and waits until each walk reports the new
    version. Each deployment migrates its database as it starts, so when the release notes list a migration that moves
    stored data (1.3.0's `V005` moves saved places to renamed slides), take a [backup](database.md) of each walk's
    database first, and deploy outside class time.
+
+## Hotfixes
+
+A fix the last release can't wait for goes to `master`, since `develop` holds work that release doesn't have.
+
+1. Branch from `master` with a `hotfix/` name, the only branches the Base Branch check lets into `master`, and open the
+   pull request against it. For a docs fix, that is the whole change: this site is published once it merges.
+
+    ```bash
+    git fetch origin
+    git switch --no-track -c hotfix/<name> origin/master
+    # ...fix, commit, push...
+    gh pr create --base master
+    ```
+
+2. To release a fix to the server or the page, put the version bump and its changelog and release-notes sections on the
+   hotfix branch too. Once it is merged and CI has passed on `master`, release from there. `master` then already holds
+   the release, so there is nothing to fast-forward.
+
+    ```bash
+    git switch master && git pull
+    make release RELEASE_BRANCH=master
+    ```
+
+3. Merge `master` back into `develop`, through a branch of `develop`:
+
+    ```bash
+    git fetch origin
+    git switch --no-track -c merge-master-into-develop origin/develop
+    git merge --no-ff origin/master
+    git push -u origin merge-master-into-develop
+    gh pr create --base develop
+    ```
+
+    Where the changelogs conflict, keep `develop`'s Unreleased section above the hotfix's. Merge the pull request with a
+    merge commit (`gh pr merge <number> --merge`), never a squash: `develop` then holds every commit `master` does, and
+    the next release can fast-forward `master` again. That release's list of commits marks the merge inside the branch
+    with a `!`, since no pull request was merged as that commit.
+
+Don't open that pull request from `master` itself: `master` is behind `develop`, so GitHub won't merge it, and its
+**Update branch** button would merge `develop` into `master`.
+
+A hotfix's image scan can fail on a vulnerability in the base image that `develop` has already fixed. Bring that commit
+into the hotfix (`git cherry-pick -x <commit>`).
 
 ## What open pages do
 
@@ -92,4 +144,6 @@ after a release, and could cache per-user pages.
 | `make upgrade-wrapper GRADLE_VERSION=x.y.z` | Upgrades the Gradle wrapper, recording the distribution's checksum, which the wrapper then checks. |
 
 Dependabot proposes updates to GitHub Actions and to the Docker base image, and security fixes for the Java
-libraries. Other library updates are made by hand from `make versions`.
+libraries. The security fixes open against `master`; [move each to `develop`](development.md#branches). An alert stays
+open until a release takes its fix to `master`, the branch GitHub reads. Other library updates are made by hand from
+`make versions`.

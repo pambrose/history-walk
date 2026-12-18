@@ -16,7 +16,8 @@ Whatever the host, a new deployment needs:
 
 ## Building from the repository
 
-A host that builds from the repository needs Java 25. It runs `./gradlew jar`, which writes
+A host that builds from the repository should build `master`, which holds the last release; `develop` holds what the
+next one will. It needs Java 25. It runs `./gradlew jar`, which writes
 `build/libs/history-walk.jar`, and starts it with this command (on Railway, the service's **Settings → Deploy →
 Custom Start Command**):
 
@@ -76,7 +77,7 @@ The image holds a Java 25 JRE (Alpine) and the fat jar, nothing else, and runs i
 |---|---|
 | `make docker-build` | Builds the jar, then the image `history-walk:<version>` and `:latest`. |
 | `make docker-run` | Runs the image on port 8080 with `.env`, against the local `jermain` database from `make db-start` (`DOCKER_DB=moses` for the other; `DOCKER_PORT=8090` for another port). |
-| `make docker-smoke` | Starts the image against a throwaway Postgres and checks that it migrates an empty database and answers `/ping`, `/version`, `/health`, the page, and a refused API call. CI runs it on every pull request. |
+| `make docker-smoke` | Starts the image against a throwaway Postgres and checks that it migrates an empty database and answers `/ping`, `/version`, `/health`, the page, and a refused API call. CI runs it on every pull request and every push to `develop` or `master`. |
 | `make docker-clean` | Removes the images earlier versions left (every local `history-walk` image but this version's and `latest`, and local copies of `pambrose/history-walk`, which Docker Hub has), and the database volumes `make docker-smoke` used to leave behind. `DRY_RUN=true` lists them without removing anything. `make db-start`'s database and other projects' images and volumes are left alone. |
 | `make docker-scan` | Builds the image, then lists its known vulnerabilities with Docker Scout: the Alpine and Java layers and the libraries in the jar, of every severity, fixed or not. It gates nothing: CI's gate is the Security workflow's Trivy scan, whose database is not Scout's, so the two lists can differ. Scout can also name a fix from Alpine's development branch for a vulnerability the image's Alpine release has already fixed in an earlier version; [Alpine's security database](https://secdb.alpinelinux.org/) says which. |
 | `make docker-push` | Builds the jar, then builds the image for `linux/amd64` and `linux/arm64` and pushes `pambrose/history-walk:<version>` and `:latest` to Docker Hub. It asks before pushing; `docker login` once first. `DOCKER_REPO` and `DOCKER_PLATFORMS` override the repository and the platforms. |

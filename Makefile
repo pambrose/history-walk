@@ -23,12 +23,30 @@ DOCKER_REPO      ?= pambrose/history-walk
 DOCKER_PLATFORMS ?= linux/amd64,linux/arm64
 
 # `make release` publishes only from a clean checkout of this branch that matches origin, and whose CI on GitHub passed:
-# each of the RELEASE_CHECKS jobs (the Tests, Lint, Docker Image, and Security workflows) must have run and passed, so a
-# release started before CI has queued them all stops rather than passing on the ones that ran. image-scan and lock-scan
-# (the image, and the client's npm lock) are the gates make ci can't run, since they need Trivy, so this is where a
-# release waits for them.
-RELEASE_BRANCH ?= master
-RELEASE_CHECKS := test lint docker-image image-scan lock-scan
+# develop, where pull requests go, or master for a hotfix (RELEASE_BRANCH=master; the docs site's Releases and updates
+# page, Hotfixes).
+RELEASE_BRANCH ?= develop
+# The default branch, which holds the last release: GitHub shows it to visitors, and the Website workflow publishes the
+# docs site from it. make release fast-forwards it to the release (release-promote), and nothing else moves it but a
+# hotfix/ branch's pull request.
+RELEASED_BRANCH := master
+# release-check's problem when a hotfix has moved master past the release, which master then cannot fast-forward to
+UNPROMOTABLE = origin/$(RELEASED_BRANCH) has commits HEAD lacks, so it cannot fast-forward to the release: merge it \
+	into $(RELEASE_BRANCH) first
+# Each of the RELEASE_CHECKS jobs (the Tests, Lint, Docker Image, and Security workflows) must have run and passed for
+# the release commit, so a release started before CI has queued them all stops rather than passing on the ones that ran.
+# The RELEASE_SCANS (the image, and the client's npm lock) are the gates make ci can't run, since they need Trivy, so
+# this is where a release waits for them. A scan must also have passed within SCAN_MAX_AGE_DAYS: the weekly scan runs on
+# master, the last release, so the one a develop commit has is from its push, and a vulnerability published since would
+# otherwise ship.
+RELEASE_SCANS     := image-scan lock-scan
+RELEASE_CHECKS    := test lint docker-image $(RELEASE_SCANS)
+SCAN_MAX_AGE_DAYS := 7
+# What release-check reads of the commit's check runs, as gh runs it: a line "<status> <conclusion> <name>" for each,
+# and for each that passed, a line "passed-days-ago <days> <name>", in whole days.
+CHECK_RUNS_JQ := .check_runs[] | select(.name != "Dependabot") | "\(.status) \(.conclusion) \(.name)", \
+	(select(.conclusion == "success") \
+	| "passed-days-ago \((now - (.completed_at | fromdateiso8601)) / 86400 | floor) \(.name)")
 # VERSION as a regular expression, for finding its sections in CHANGELOG.md and RELEASE_NOTES.md
 VERSION_RE   = $(subst .,\.,$(VERSION))
 # Where make release writes VERSION's section of RELEASE_NOTES.md, the GitHub release's notes
@@ -63,7 +81,7 @@ ZENSICAL     := $(abspath website/.venv/bin/zensical)
 .PHONY: help db-start reset-jermain reset-moses db-stop server client build clean \
 		tests js-tests all-tests coverage lint format zizmor ci depends yarn-unlock \
 		docker-build docker-scan docker-push _docker-push docker-run docker-smoke docker-clean \
-		release-check release-commits release _confirm-commits _confirm-release release-github \
+		release-check release-commits release _confirm-commits _confirm-release release-github release-promote \
 		log log-jermain log-moses _follow-log \
 		website-env website-serve website-build website-clean \
 		upgrade-site versions versions-all \
@@ -342,11 +360,13 @@ docker-clean: ## Remove old history-walk images and docker-smoke's leftover volu
 # at the first, so one run shows all that is left to do: the local checks first, then those that ask GitHub and Docker
 # Hub. RELEASE_NOTES.md's "## History Walk VERSION" section becomes the GitHub release's notes, so it must be there and
 # end with the **Full Changelog** link. A tag on Docker Hub can be pushed over, so a VERSION already there is refused.
+# The release must be one master can fast-forward to (release-promote), so origin/master must be an ancestor of HEAD:
+# after a hotfix, merge master into develop first.
 # The check runs named Dependabot are left out: they are Dependabot's own update jobs, which attach to master's commits
 # but are not CI, and fail for reasons the commit does not cause (it cannot update .kotlin-js-store/yarn.lock, which has
 # no package.json beside it; Kotlin writes that at build time).
 release-check: ## Fail, listing every reason, unless this checkout is fit to release VERSION
-	@problems=0; problem() { echo "  - $$1" >&2; problems=$$((problems + 1)); }; \
+	@problems=0; problem() { echo "  - $$*" >&2; problems=$$((problems + 1)); }; \
 	echo "Checking whether $(VERSION) can be released from $$(git rev-parse --short HEAD)"; \
 	[ -n "$(VERSION)" ] || problem "found no version in gradle.properties"; \
 	case "$(VERSION)" in *SNAPSHOT*|*-rc*|*-beta*|*-alpha*) \
@@ -354,10 +374,11 @@ release-check: ## Fail, listing every reason, unless this checkout is fit to rel
 	[ -z "$$(git status --porcelain)" ] || problem "the working tree is dirty: commit or stash first"; \
 	branch=$$(git rev-parse --abbrev-ref HEAD); \
 	[ "$$branch" = "$(RELEASE_BRANCH)" ] || problem "releases are cut from $(RELEASE_BRANCH), not $$branch"; \
-	if git fetch -q origin $(RELEASE_BRANCH); then \
+	if git fetch -q origin $(sort $(RELEASE_BRANCH) $(RELEASED_BRANCH)); then \
 		[ "$$(git rev-parse HEAD)" = "$$(git rev-parse origin/$(RELEASE_BRANCH))" ] \
 			|| problem "HEAD is not origin/$(RELEASE_BRANCH): pull or push first"; \
-	else problem "could not fetch origin/$(RELEASE_BRANCH)"; fi; \
+		git merge-base --is-ancestor origin/$(RELEASED_BRANCH) HEAD || problem "$(UNPROMOTABLE)"; \
+	else problem "could not fetch $(sort $(RELEASE_BRANCH) $(RELEASED_BRANCH)) from origin"; fi; \
 	grep -q '^## \[$(VERSION_RE)\]' CHANGELOG.md || problem "CHANGELOG.md has no [$(VERSION)] section"; \
 	notes=$$(awk '/^## History Walk $(VERSION_RE)( |$$)/ { f = 1; next } /^## / { f = 0 } f' RELEASE_NOTES.md); \
 	if [ -z "$$notes" ]; then problem "RELEASE_NOTES.md has no \"## History Walk $(VERSION)\" section"; \
@@ -370,14 +391,21 @@ release-check: ## Fail, listing every reason, unless this checkout is fit to rel
 	else problem "could not read the tags on origin"; fi; \
 	! gh release view "$(VERSION)" >/dev/null 2>&1 || problem "GitHub already has a release $(VERSION)"; \
 	docker info >/dev/null 2>&1 || problem "Docker is not running: make ci and the push need it"; \
-	if runs=$$(gh api "repos/{owner}/{repo}/commits/$$(git rev-parse HEAD)/check-runs" --paginate \
-			--jq '.check_runs[] | select(.name != "Dependabot") | "\(.status) \(.conclusion) \(.name)"' 2>/dev/null); then \
+	if checks=$$(gh api "repos/{owner}/{repo}/commits/$$(git rev-parse HEAD)/check-runs" --paginate \
+			--jq '$(CHECK_RUNS_JQ)' 2>/dev/null); then \
+		runs=$$(echo "$$checks" | grep -v '^passed-days-ago '); \
 		failing=$$(echo "$$runs" | grep -Ev '^completed (success|skipped|neutral) ' | grep . | tr '\n' ';'); \
 		[ -z "$$failing" ] || problem "CI checks have not passed for HEAD: $$failing"; \
 		! echo "$$runs" | grep -q '^completed neutral GitGuardian' \
 			|| problem "GitGuardian found secrets in HEAD (its neutral result): read its check run"; \
 		for c in $(RELEASE_CHECKS); do \
 			echo "$$runs" | cut -d' ' -f3- | grep -qxF "$$c" || problem "CI has not run $$c for HEAD"; \
+		done; \
+		for c in $(RELEASE_SCANS); do \
+			age=$$(echo "$$checks" | sed -n "s/^passed-days-ago \([0-9-]*\) $$c\$$/\1/p" | sort -n | head -1); \
+			[ -z "$$age" ] || [ "$$age" -lt $(SCAN_MAX_AGE_DAYS) ] \
+				|| problem "$$c last passed $$age days ago for HEAD, and a release needs one from the last" \
+					"$(SCAN_MAX_AGE_DAYS) days: gh workflow run security.yml --ref $(RELEASE_BRANCH), then wait for it"; \
 		done; \
 	else problem "could not read HEAD's CI checks from GitHub: is HEAD pushed, and gh signed in?"; fi; \
 	if out=$$(docker buildx imagetools inspect $(DOCKER_REPO):$(VERSION) 2>&1); then \
@@ -456,6 +484,8 @@ _confirm-release:
 	@echo "About to release $(VERSION) from $$(git rev-parse --short HEAD):"
 	@echo "  - push $(DOCKER_REPO):$(VERSION) and :latest to Docker Hub, for $(DOCKER_PLATFORMS)"
 	@echo "  - create the GitHub release v$(VERSION), tagged $(VERSION), with RELEASE_NOTES.md's $(VERSION) section"
+	@[ "$(RELEASE_BRANCH)" = "$(RELEASED_BRANCH)" ] \
+		|| echo "  - fast-forward $(RELEASED_BRANCH) to it, which publishes the docs site"
 	@printf 'Continue? [y/N] '; read -r answer || answer=; \
 	case "$$answer" in [yY]|[yY][eE][sS]) ;; *) echo "Nothing published."; exit 1 ;; esac
 
@@ -463,9 +493,10 @@ _confirm-release:
 # have said you recognize its commits, and nothing is published until it passes every CI gate (make ci, after a clean
 # build) and the second prompt. The image goes first, built from the jar make ci built and
 # smoke-tested: if its push fails, no release or tag is created. If the GitHub release then fails (gh signed out, the
-# network), the image is on Docker Hub, which a second make release refuses; make release-github finishes it.
+# network), the image is on Docker Hub, which a second make release refuses; make release-github finishes it. That ends
+# by fast-forwarding master to the release; if only that fails, make release-promote finishes it.
 release: RELEASE_SHA := $(shell git rev-parse HEAD 2>/dev/null)
-release: ## Check, run every CI gate, then push VERSION's image and create its GitHub release (asks twice)
+release: ## Check, run every CI gate, push VERSION's image, create its GitHub release, and move master to it (asks twice)
 	$(MAKE) release-check
 	@$(MAKE) --no-print-directory _confirm-commits RELEASE_SHA=$(RELEASE_SHA)
 	$(MAKE) clean
@@ -478,7 +509,7 @@ release: ## Check, run every CI gate, then push VERSION's image and create its G
 # passes the commit it started from), title vVERSION, and RELEASE_NOTES.md's section for VERSION as its notes. make
 # release runs it last; run it alone to finish a release that stopped after pushing its image. It first checks that
 # Docker Hub's DOCKER_REPO:VERSION was built from RELEASE_SHA (the image's org.opencontainers.image.revision label), so
-# the tag lands on the commit the image holds. What stays by hand is printed at the end.
+# the tag lands on the commit the image holds. It ends with release-promote.
 release-github: RELEASE_SHA ?= $(shell git rev-parse HEAD 2>/dev/null)
 release-github: ## Create VERSION's GitHub release, e.g. to finish a make release that stopped after pushing the image
 	@! gh release view "$(VERSION)" >/dev/null 2>&1 \
@@ -497,10 +528,37 @@ release-github: ## Create VERSION's GitHub release, e.g. to finish a make releas
 	gh release create $(VERSION) --target $(RELEASE_SHA) --title v$(VERSION) --notes-file $(RELEASE_NOTES_FILE) \
 		|| { echo "release-github: the image is on Docker Hub; once that is fixed, finish with make release-github" >&2; \
 			exit 1; }
-	@echo; echo "Released $(VERSION): https://github.com/pambrose/history-walk/releases/tag/$(VERSION)"; \
-	echo "Still by hand:"; \
+	@echo; echo "Released $(VERSION): https://github.com/pambrose/history-walk/releases/tag/$(VERSION)"
+	@$(MAKE) --no-print-directory release-promote
+
+# Fast-forwards RELEASED_BRANCH (master) to VERSION's release, so GitHub shows the released code and the Website workflow
+# publishes the docs site from it. release-github runs it last; run it alone to finish a release that stopped before it.
+# It goes by the release's tag on origin, not by HEAD, so a pull request merged to develop while the release ran is
+# neither in the way nor published. The push is never forced, so a master that moved since release-check is refused,
+# not overwritten; master's branch protection lets only an administrator push to it. A hotfix, released from master, has
+# nothing to push. What stays by hand is printed at the end.
+release-promote: ## Fast-forward master to VERSION's release, e.g. to finish a make release that stopped just before it
+	@tagged=$$(git ls-remote origin "refs/tags/$(VERSION)" "refs/tags/$(VERSION)^{}" | sort -k2 | tail -1 | cut -f1); \
+	[ -n "$$tagged" ] || { echo "release-promote: origin has no tag $(VERSION): run make release" >&2; exit 1; }; \
+	git fetch -q origin $(sort $(RELEASE_BRANCH) $(RELEASED_BRANCH)) || exit 1; \
+	if git merge-base --is-ancestor "$$tagged" origin/$(RELEASED_BRANCH) 2>/dev/null; then \
+		echo "$(RELEASED_BRANCH) already holds $(VERSION)"; \
+	elif ! git merge-base --is-ancestor "$$tagged" origin/$(RELEASE_BRANCH) 2>/dev/null; then \
+		echo "release-promote: $(VERSION)'s commit, $$tagged, is not on origin/$(RELEASE_BRANCH)" >&2; exit 1; \
+	elif ! git merge-base --is-ancestor origin/$(RELEASED_BRANCH) "$$tagged"; then \
+		echo "release-promote: origin/$(RELEASED_BRANCH) has commits $(VERSION) lacks, so it cannot fast-forward to it:" \
+			"merge $(RELEASED_BRANCH) into $(RELEASE_BRANCH), and the next release will move it" >&2; exit 1; \
+	else \
+		git push --quiet origin "$$tagged:refs/heads/$(RELEASED_BRANCH)" \
+			|| { echo "release-promote: once that is fixed, finish with make release-promote" >&2; exit 1; }; \
+		echo "Fast-forwarded $(RELEASED_BRANCH) to $$(git rev-parse --short "$$tagged"), the $(VERSION) release"; \
+	fi
+	@echo "Still by hand:"; \
 	echo "  1. Redeploy each walk from the new image: make railway-redeploy (it waits until each reports $(VERSION))."; \
-	echo "  2. Behind Cloudflare: make served-version PUBLIC_URL=... ORIGIN_URL=..."
+	echo "  2. Behind Cloudflare: make served-version PUBLIC_URL=... ORIGIN_URL=..."; \
+	[ "$(RELEASE_BRANCH)" != "$(RELEASED_BRANCH)" ] \
+		|| echo "  3. Merge $(RELEASED_BRANCH) into develop, through a branch of develop and a merge commit (the docs site's" \
+			"Releases and updates page, Hotfixes)."
 
 ##@ Website
 

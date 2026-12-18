@@ -235,6 +235,10 @@ kotlin {
         // -PupdateSlidePaths=true makes SlidePathsTest rewrite the slide path-name snapshots instead of checking them.
         // Gradle does not pass its own -D options or properties on to the test JVM, so this one is passed explicitly.
         if (providers.gradleProperty("updateSlidePaths").orNull.toBoolean()) systemProperty("updateSlidePaths", "true")
+        // BranchWorkflowTest reads the workflows, dependabot.yml, and the Makefile's release targets, so a change to any of
+        // them runs the specs again rather than taking the last result from the build cache.
+        inputs.dir(".github").withPropertyName("githubConfig").withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs.file("Makefile").withPropertyName("makefile").withPathSensitivity(PathSensitivity.NONE)
     }
 }
 

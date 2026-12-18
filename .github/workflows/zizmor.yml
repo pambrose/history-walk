@@ -7,10 +7,10 @@ name: zizmor
 # the same audits locally.
 on:
   push:
-    branches: [ master ]
+    branches: [ develop, master ]
     paths: [ ".github/**" ]
   pull_request:
-    branches: [ master ]
+    branches: [ develop, master ]
     paths: [ ".github/**" ]
   workflow_dispatch:
 
@@ -18,8 +18,9 @@ permissions:
   contents: read
 
 concurrency:
-  # A new push to a pull request supersedes the run for the old one; each master commit gets a group of its own.
-  group: zizmor-${{ github.event.pull_request.number || github.sha }}
+  # A new push to a pull request supersedes the run for the old one. Each commit gets a group of its own on each branch,
+  # since a release commit is built on develop and again when master reaches it.
+  group: zizmor-${{ github.event.pull_request.number || format('{0}-{1}', github.ref_name, github.sha) }}
   cancel-in-progress: true
 
 jobs:
