@@ -5,7 +5,7 @@
 Two numbers in `gradle.properties` describe a release:
 
 `version`
-:   The release, such as `1.5.0`. `/version` reports it, the page logs it in the browser's console, and it tags the
+:   The release, such as `1.5.1`. `/version` reports it, the page logs it in the browser's console, and it tags the
     Docker image. Bump it for every release.
 
 `apiVersion`
@@ -18,7 +18,7 @@ Two numbers in `gradle.properties` describe a release:
 ## Shipping a release
 
 1. Bump `version` in `gradle.properties` (and `apiVersion`, if the interface changed), and add the version's sections
-   to `CHANGELOG.md` (`## [1.5.0] - <date>`) and `RELEASE_NOTES.md` (`## History Walk 1.5.0 — <date>`, ending with a
+   to `CHANGELOG.md` (`## [1.5.1] - <date>`) and `RELEASE_NOTES.md` (`## History Walk 1.5.1 — <date>`, ending with a
    `**Full Changelog**:` link). Merge it all to `master`, with CI green.
 2. On an up-to-date `master`, run `make release-check`. It publishes nothing; it lists every reason the checkout
    can't be released yet: a dirty tree, another branch, a commit not on GitHub, a missing changelog or release-notes
@@ -32,10 +32,12 @@ Two numbers in `gradle.properties` describe a release:
    After a yes it runs a clean build and the CI gates (`make ci`, all but the Trivy scans, which CI runs), then asks
    once more.
    Then it pushes the image to Docker Hub (`pambrose/history-walk:<version>` and `:latest`, amd64 and arm64), built
-   from the jar `make ci` just tested, and creates the GitHub release: tag `1.5.0`, title `v1.5.0`, and the version's
+   from the jar `make ci` just tested, and creates the GitHub release: tag `1.5.1`, title `v1.5.1`, and the version's
    section of `RELEASE_NOTES.md` as its notes. If the checkout changes while `make ci` runs, it publishes nothing.
    If the GitHub release fails after the push (`gh` signed out, the network), run `make release-github` to finish it:
    it checks that the image on Docker Hub was built from the current commit, then creates the release.
+   GitHub keeps a published release as it is: its tag can't be moved, and the version can't be used again, even once
+   the release is deleted. Its title and notes can still be edited. Fix a bad release with a new version.
 4. Deploy each walk: on Railway, `make railway-redeploy` pulls the new image and waits until each walk reports the new
    version. Each deployment migrates its database as it starts, so when the release notes list a migration that moves
    stored data (1.3.0's `V005` moves saved places to renamed slides), take a [backup](database.md) of each walk's

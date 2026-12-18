@@ -436,6 +436,12 @@ compare `master`'s counts before and after a merge. The issues left on `master` 
 `docs/` and the release notes, repeated strings in tests and slide text, the generic catches that are boundaries
 (`ContentService.answering`, for one), and SQL Server rules applied to the Postgres migrations.
 
+**Merging and releases on GitHub** (repository settings, so nothing here shows them): `master` takes a pull request
+with its required checks passed and one approving review of its latest push. The owner can't approve their own, so they
+merge it with `gh pr merge <number> --squash --admin`. That skips the required checks as well, so use it only when the
+owner asks for the merge, and after every check has passed. Only an administrator can create, move, or delete a tag,
+and a published release is immutable: its tag can't be moved and its version can't be used again.
+
 ## Gotchas
 
 - `gradle.properties` sets `kotlin.js.ir.output.granularity=per-module`. Under Kotlin 2.5, `per-file` (used
