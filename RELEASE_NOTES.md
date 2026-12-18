@@ -1,5 +1,43 @@
 # Release notes
 
+## History Walk 1.5.2 — 2026-12-18
+
+A maintenance release for the people who work on History Walk: changes now wait on a branch of their own until a
+release. Nothing changes in the walk itself.
+
+### For teachers
+
+- **Nothing changes for you or your students.** The walk, the class pages, and the admin page work as in 1.5.1.
+
+### For administrators
+
+- **There is no need to deploy it.** The server and the page are 1.5.1's, under a new version number. If you do,
+  `make railway-redeploy` deploys both walks from the new image and waits until each reports 1.5.2.
+- **No new settings and no database changes**, and the page's interface with the server is unchanged, so open pages
+  aren't asked to reload.
+- **The documentation site now describes the last release.** A change to these pages is published with the release it
+  belongs to, not as soon as it is merged.
+- **Coming from 1.3.3 or earlier?** Read 1.4.0's notes first: a page left open from 1.3.3 can't reach the new server
+  and must be reloaded by hand, so deploy outside class time. From 1.2.1 or earlier, the *Before you deploy* steps in
+  1.3.0's notes apply too.
+
+### For contributors
+
+- **Pull requests go to `develop`.** `master`, still the default branch, holds the last release, so name the base
+  yourself: `gh pr create --base develop`. A new Base Branch check fails a pull request into `master` from any branch
+  but a `hotfix/` one. The [Development](https://pambrose.github.io/history-walk/admins/development/#branches) page has
+  the rules.
+- **`make release` runs from `develop`**, and ends by fast-forwarding `master` to the release, which publishes the
+  documentation site. `make release-promote` does that step alone, if a release stops just before it. A fix that can't
+  wait for the next release has
+  [steps of its own](https://pambrose.github.io/history-walk/admins/releases/#hotfixes).
+- **`make release-check` wants a recent scan**: the release commit's image and npm lock must have passed Trivy in the
+  last 7 days. `gh workflow run security.yml --ref develop` scans them again.
+- The tests run on Kotest 6.3.0, and CI on `gradle/actions` 6.5.0, `github/codeql-action` 4.39.6, and
+  `Mattraks/delete-workflow-runs` 2.1.1.
+
+**Full Changelog**: <https://github.com/pambrose/history-walk/compare/1.5.1...1.5.2>
+
 ## History Walk 1.5.1 — 2026-12-18
 
 A maintenance release: library updates, and a safer path from a pull request to a release. Nothing changes in the walk
