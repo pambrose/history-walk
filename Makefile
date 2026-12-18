@@ -63,7 +63,7 @@ ZENSICAL     := $(abspath website/.venv/bin/zensical)
 .PHONY: help db-start reset-jermain reset-moses db-stop server client build clean \
 		tests js-tests all-tests coverage lint format zizmor ci depends yarn-unlock \
 		docker-build docker-scan docker-push _docker-push docker-run docker-smoke docker-clean \
-		release-check release _confirm-release release-github  \
+		release-check release-commits release _confirm-commits _confirm-release release-github \
 		log log-jermain log-moses _follow-log \
 		website-env website-serve website-build website-clean \
 		upgrade-site versions versions-all \
@@ -388,6 +388,65 @@ release-check: ## Fail, listing every reason, unless this checkout is fit to rel
 	if [ $$problems -gt 0 ]; then echo "ERROR: $(VERSION) is not ready to release" >&2; exit 1; fi; \
 	echo "Ready to release $(VERSION) from $$(git rev-parse --short HEAD)"
 
+# What release-commits asks GitHub, a page of 100 commits at a time, and the line it makes of each: a mark, the commit,
+# its pull request, its author, who merged it, and its title. A commit is marked ! unless the account gh is signed in as
+# merged the pull request that made it. The author is only what the commit says, which anyone can set, so it decides
+# nothing. A title can hold anything too: control and invisible characters, which could rewrite the list, are dropped.
+define RELEASE_COMMITS_QUERY
+query($$owner: String!, $$repo: String!, $$tag: String!, $$head: String!, $$endCursor: String) {
+  viewer { login }
+  repository(owner: $$owner, name: $$repo) { ref(qualifiedName: $$tag) { compare(headRef: $$head) {
+    commits(first: 100, after: $$endCursor) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        oid abbreviatedOid messageHeadline author { name user { login } }
+        associatedPullRequests(first: 10) { nodes { number mergedBy { login } mergeCommit { oid } } }
+      }
+    }
+  } } }
+}
+endef
+define RELEASE_COMMITS_JQ
+.data.viewer.login as $$me
+| (.data.repository.ref.compare // error("GitHub cannot compare them")).commits.nodes[]
+| .oid as $$oid
+| ([.associatedPullRequests.nodes[] | select(.mergeCommit.oid == $$oid)] | first) as $$pr
+| [ (if $$pr.mergedBy.login == $$me then "-" else "!" end), .abbreviatedOid,
+    (if $$pr then "#\($$pr.number)" else "no PR" end), (.author.user.login // .author.name // "?"),
+    ($$pr.mergedBy.login // "nobody"), .messageHeadline ]
+| map(gsub("[\\p{Cc}\\p{Cf}]"; "")) | @tsv
+endef
+
+# Lists the commits RELEASE_SHA (HEAD) adds to the last release, oldest first, with who merged each one's pull request,
+# and builds nothing. PREVIOUS_RELEASE=1.4.2 starts from another release. make release asks about this list before it
+# builds (_confirm-commits), since a build already runs whatever was merged, on the machine that holds the Docker Hub
+# and Railway keys. It is a reminder, not a lock: it runs from the checkout it lists, so a commit could change it too.
+PREVIOUS_RELEASE ?=
+release-commits: RELEASE_SHA ?= $(shell git rev-parse HEAD 2>/dev/null)
+release-commits: export QUERY = $(RELEASE_COMMITS_QUERY)
+release-commits: export COMMITS_JQ = $(RELEASE_COMMITS_JQ)
+release-commits: ## List the commits since the last release and who merged them, marking any you didn't merge
+	@previous="$(PREVIOUS_RELEASE)"; \
+	[ -n "$$previous" ] || previous=$$(gh release view --json tagName --jq .tagName) \
+		|| { echo "release-commits: could not read the last release from GitHub: is gh signed in?" >&2; exit 1; }; \
+	commits=$$(gh api graphql --paginate -F owner='{owner}' -F repo='{repo}' -f tag="refs/tags/$$previous" \
+			-f head="$(RELEASE_SHA)" -f query="$$QUERY" --jq "$$COMMITS_JQ") \
+		|| { echo "release-commits: could not list the commits from $$previous to $(RELEASE_SHA):" \
+			"is that release on GitHub, and HEAD pushed?" >&2; exit 1; }; \
+	[ -n "$$commits" ] || { echo "No commits since $$previous."; exit 0; }; \
+	echo "Commits since $$previous, oldest first:"; echo; \
+	printf '%s\n' "$$commits" | awk -F '\t' \
+		'BEGIN { row = "%1s %-9s %-7s %-18s %-18s %s\n"; printf row, "", "commit", "PR", "author", "merged by", "title" } \
+		{ printf row, ($$1 == "!" ? "!" : ""), $$2, $$3, $$4, $$5, $$6; marked += ($$1 == "!") } \
+		END { printf "\n%d commits, %d marked !\n", NR, marked; \
+			if (marked) print "You did not merge the marked ones through a pull request: read them on GitHub before building." }'; \
+	echo "Every change: https://github.com/pambrose/history-walk/compare/$$previous...$(RELEASE_SHA)"
+
+# Asks before make release builds anything; without an answer it stops.
+_confirm-commits: release-commits
+	@printf 'Do you recognize every commit? [y/N] '; read -r answer || answer=; \
+	case "$$answer" in [yY]|[yY][eE][sS]) ;; *) echo "Nothing built or published."; exit 1 ;; esac
+
 # The last word before anything is published. It refuses if the checkout changed while make ci ran, since an edit or a
 # commit made then would be released untested: RELEASE_SHA is the commit make release started from.
 _confirm-release:
@@ -400,13 +459,15 @@ _confirm-release:
 	@printf 'Continue? [y/N] '; read -r answer || answer=; \
 	case "$$answer" in [yY]|[yY][eE][sS]) ;; *) echo "Nothing published."; exit 1 ;; esac
 
-# Each step runs only if the one before it passed, so nothing is published until the checkout passes release-check,
-# every CI gate (make ci, after a clean build) and the prompt. The image goes first, built from the jar make ci built and
+# Each step runs only if the one before it passed, so nothing is built until the checkout passes release-check and you
+# have said you recognize its commits, and nothing is published until it passes every CI gate (make ci, after a clean
+# build) and the second prompt. The image goes first, built from the jar make ci built and
 # smoke-tested: if its push fails, no release or tag is created. If the GitHub release then fails (gh signed out, the
 # network), the image is on Docker Hub, which a second make release refuses; make release-github finishes it.
 release: RELEASE_SHA := $(shell git rev-parse HEAD 2>/dev/null)
-release: ## Check, run every CI gate, then push VERSION's image and create its GitHub release (asks first)
+release: ## Check, run every CI gate, then push VERSION's image and create its GitHub release (asks twice)
 	$(MAKE) release-check
+	@$(MAKE) --no-print-directory _confirm-commits RELEASE_SHA=$(RELEASE_SHA)
 	$(MAKE) clean
 	$(MAKE) ci
 	@$(MAKE) --no-print-directory _confirm-release RELEASE_SHA=$(RELEASE_SHA)

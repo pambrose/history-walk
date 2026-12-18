@@ -44,7 +44,9 @@ make railway-versions   # make served-version for each walk: the client bundle v
 make log                # the last LOG_LINES (100) lines of each walk's Railway log; SERVICE=Moses for one walk
 make log-jermain        # follow one walk's Railway log like tail -f (make log-moses for the other); Ctrl-C stops
 make release-check     # list every reason this checkout can't be released as VERSION (publishes nothing)
-make release           # release-check, clean + ci, ask, push the image make ci tested, then make release-github
+make release-commits   # list the commits since the last release and who merged them, marking any you didn't merge
+make release           # release-check, ask about release-commits' list, clean + ci, ask, push the image make ci tested,
+                       # then make release-github
 make release-github    # create VERSION's GitHub release (tag X, title vX), checking the image's revision; finishes a
                        # make release that stopped after the push
 make website-serve      # the Zensical docs site (website/history-walk) at localhost:8000, rebuilt on every save
