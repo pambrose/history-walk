@@ -3,7 +3,9 @@ name: Dependency Graph
 # Dependabot reads the Actions workflows itself, but not Gradle's build: without a submitted graph it never sees a JVM
 # library, so no alert or security update fires for anything the server ships. This submits the libraries in the
 # server's jar (jvmRuntimeClasspath) on each push to master. Test and build tooling is left out: it never runs in
-# production, and its alerts would bury the ones that matter.
+# production, and its alerts would bury the ones that matter. Only master, not develop: master is the default branch,
+# whose graph GitHub's alerts read, and holds the last release, which is what the walks run. develop's libraries are
+# submitted when a release fast-forwards master to them.
 #
 # Two jobs, so that the build never holds a write token: generate runs Gradle, and with it every plugin and library the
 # build loads, with read access only, and hands the graph over as an artifact; submit has the write access the

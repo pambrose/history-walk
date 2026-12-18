@@ -37,12 +37,13 @@ jobs:
           dry_run: ${{ inputs.dry_run == true }}
 
       # trivy-action (security.yml) saves about 1 GB under a new cache-trivy-YYYY-MM-DD key each day it scans, and a scan
-      # starts from only the newest of them, so the older ones would crowd master's Gradle caches out of GitHub's 10 GB
-      # limit. The Monday scan runs before this, so the database kept is the one it saved. Cache keys are untrusted, since
-      # a fork's pull request can save one under any name on its own ref: the one kept is chosen from master's caches
-      # alone, and each is deleted by its numeric id, read from a record in which @tsv escapes any tab or newline. bash,
-      # for pipefail, so a failed listing fails the step rather than piping nothing to jq.
-      - name: Delete every saved Trivy database but master's newest
+      # starts from only the newest of them, so the older ones would crowd the Gradle caches out of GitHub's 10 GB limit.
+      # develop, where pull requests go, and master each keep their newest: a branch's runs, and those of pull requests
+      # into it, restore its own. Cache keys are untrusted, since a fork's pull request can save one under any name on
+      # its own ref: the ones kept are chosen from the two branches' caches alone, and each other is deleted by its
+      # numeric id, read from a record in which @tsv escapes any tab or newline. bash, for pipefail, so a failed listing
+      # fails the step rather than piping nothing to jq.
+      - name: Delete every saved Trivy database but develop's and master's newest
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -50,10 +51,11 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run == true }}
         run: |
           caches=$(gh cache list --key cache-trivy- --limit 1000 --json id,key,ref)
-          newest=$(jq -r 'map(select(.ref == "refs/heads/master").key) | max // empty' <<< "$caches")
-          echo "Keeping ${newest:-no Trivy database}"
-          jq -r --arg newest "$newest" \
-            '.[] | select(.ref != "refs/heads/master" or .key != $newest) | [.id, .key, .ref] | @tsv' <<< "$caches" |
+          newest=$(jq -c '[("develop", "master") as $branch
+            | map(select(.ref == "refs/heads/\($branch)") | {key, ref}) | max_by(.key) // empty]' <<< "$caches")
+          jq -r 'if . == [] then "Keeping no Trivy database" else .[] | "Keeping \(.key) on \(.ref)" end' <<< "$newest"
+          jq -r --argjson newest "$newest" \
+            '.[] | select({key, ref} | IN($newest[]) | not) | [.id, .key, .ref] | @tsv' <<< "$caches" |
             while IFS=$'\t' read -r id key ref; do
               if [ "$DRY_RUN" = true ]; then
                 echo "Would delete $key on $ref ($id)"

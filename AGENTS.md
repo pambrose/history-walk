@@ -47,8 +47,9 @@ make release-check     # list every reason this checkout can't be released as VE
 make release-commits   # list the commits since the last release and who merged them, marking any you didn't merge
 make release           # release-check, ask about release-commits' list, clean + ci, ask, push the image make ci tested,
                        # then make release-github
-make release-github    # create VERSION's GitHub release (tag X, title vX), checking the image's revision; finishes a
-                       # make release that stopped after the push
+make release-github    # create VERSION's GitHub release (tag X, title vX), checking the image's revision, then make
+                       # release-promote; finishes a make release that stopped after the push
+make release-promote   # fast-forward master to VERSION's release tag, never forced; finishes one that stopped there
 make website-serve      # the Zensical docs site (website/history-walk) at localhost:8000, rebuilt on every save
 make website-build      # build the docs site into website/history-walk/site, failing on any warning
 make website-clean      # remove the built docs site and Zensical's cache
@@ -60,6 +61,29 @@ server refuses to start without `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and 
 `Property.kt` point at a database named `historywalk`, so set `DBMS_URL` (e.g.
 `jdbc:postgresql://localhost:5452/jermain`). The app and the tests use the standard PostgreSQL JDBC driver
 (`org.postgresql`, pgjdbc); a `jdbc:pgsql:` URL, written for the pgjdbc-ng driver used through 1.1.3, is refused.
+
+## Branches
+
+Pull requests go to `develop`, not `master`: open them with `gh pr create --base develop`, since GitHub offers `master`,
+the default branch, as the base. Branch from, plan against, and rebase onto `origin/develop`, and squash-merge into it.
+`master` holds the last release: GitHub shows it to visitors, and the docs site, the weekly image scan, and the
+dependency graph all read it. `make release` moves it, fast-forwarding it to the release commit on `develop`
+(`make release-promote`), so don't squash, merge, or rebase `develop` into it, which would leave the two histories
+apart. The `Base Branch` workflow (`base-branch.yml`) fails a pull request into `master` from any branch but a `hotfix/`
+one, and `master`'s branch protection requires it.
+
+Dependabot's version updates go to `develop` (`target-branch`), but its security updates open against `master` whatever
+the config says: retarget each with `gh pr edit <number> --base develop`. A fix the last release can't wait for goes to
+`master` from a `hotfix/` branch, released with `make release RELEASE_BRANCH=master` unless it is a docs fix, which is
+published as it merges. Then `master` is merged into a branch of `develop`, whose pull request is merged with a merge
+commit (`gh pr merge --merge`), not a squash, so that `develop` holds everything `master` does and the next release can
+fast-forward it; `make release-check` refuses one that couldn't. Don't open that pull request from `master` itself: it
+is behind `develop`, and updating its branch would merge `develop` into `master`. The steps are in the docs site's
+Releases and updates page (Hotfixes).
+
+`BranchWorkflowTest` pins the branches each workflow runs on, the Gradle cache saved on both, Dependabot's target, the
+Base Branch script, and the release's fast-forward. It reads a workflow's triggers from an `on:` block with one event to
+a line, so a new workflow needs that form.
 
 ## Architecture
 
@@ -342,6 +366,8 @@ Kotest `StringSpec` on both targets. A spec in `src/commonTest` (`ReasonRuleTest
   checks the probe behind it: its timeout, one probe at a time however many calls wait, and an answer reused for its
   maximum age (a `TestTimeSource`). `EnvVarTest` checks the strict reading of the boolean and number settings. `SecurityHeadersTest` checks the
   security headers on a page, a 404, and a 500, and HSTS in production only.
+- `BranchWorkflowTest` (no database) reads `.github` and the Makefile, which are inputs of the test task, and runs the
+  Base Branch script with `bash` (see Branches).
 - `SlideContentTest` walks both real decks from the root and fails on a path name that does not find its slide, a
   slide shared between two parents, a go-back past the root, a missing image, an image whose `alt` is empty or `Pic`,
   or a success slide whose title differs from the deck's (the summary page counts successes by that title).
@@ -385,14 +411,17 @@ private.
   run; `build.gradle.kts` replaces that condition so the run fails instead.
 
 **CI** (`.github/workflows`, all actions pinned to commit SHAs): `tests.yml`'s `test` job runs `jvmTest` with Kover and
-`jsTest` (the client specs, in the runner's Chrome) on pushes and pull requests to master; `docker.yml` runs `make
+`jsTest` (the client specs, in the runner's Chrome) on pushes and pull requests to `develop` and `master`, as the
+other checks do (see Branches); `docker.yml` runs `make
 docker-build` and `make docker-smoke`, which starts the image against a throwaway Postgres and checks `/ping`,
 `/version`, `/health`, the page shell's `Cache-Control`, and a 401 for an unsigned RPC call; `security.yml` builds the image and
-has Trivy scan it (the Alpine and JRE layers and the fat jar's libraries) on pushes and pull requests to master and every
-Monday, since the digest-pinned base means a new CVE changes nothing in the repository: a HIGH or CRITICAL vulnerability
-with a fix fails the job, master's and the weekly runs upload their findings to code scanning (from a job of their own,
+has Trivy scan it (the Alpine and JRE layers and the fat jar's libraries) on those pushes and pull requests and, on
+`master`, every Monday, since the digest-pinned base means a new CVE changes nothing in the repository: a HIGH or
+CRITICAL vulnerability with a fix fails the job, both branches' and the weekly runs upload their findings to code
+scanning (from a job of their own,
 `image-scan-upload`, so the build never runs with a token that can write there), and `make release-check` requires its
-`image-scan` to have passed for the release commit (`RELEASE_CHECKS`). Its `lock-scan` job
+`image-scan` to have passed for the release commit (`RELEASE_CHECKS`) within 7 days (`SCAN_MAX_AGE_DAYS`), since the
+weekly run never scans `develop`: `gh workflow run security.yml --ref develop` does. Its `lock-scan` job
 scans the client's npm lock the same way, since the image scan cannot see inside the webpacked bundle, fails on a
 fixable HIGH or CRITICAL vulnerability, and is a release check too. A finding is fixed by a fresh resolution (move
 `.kotlin-js-store/yarn.lock` aside, then `make yarn-unlock`; a plain `make yarn-unlock` keeps every unchanged
@@ -407,8 +436,9 @@ the JVM libraries, in two jobs so that Gradle never runs with a write token (`ge
 `contents: write` and runs no repository code);
 `cleanup-runs.yml` deletes runs older than 30 days every Monday, keeping each workflow's most recent
 run (uploaded reports expire after 30 days, `retention-days`), and every Trivy database in the Actions cache but
-master's newest (about 1 GB each, one per day scanned); `website.yml` builds the docs site with `make website-build` when
-`website/` changes, as a check on pull requests, and on master deploys it to GitHub Pages
+the newest of `develop` and of `master` (about 1 GB each, one per day scanned); `website.yml` builds the docs site with
+`make website-build` when `website/` changes, as a check on pull requests, and on `master` alone deploys it to GitHub
+Pages
 (`https://pambrose.github.io/history-walk/`, which needs Settings → Pages → Source set to GitHub Actions).
 `dependabot.yml` proposes action updates and new digests for the Dockerfile's base image (pinned by digest, tag kept)
 weekly, 7 days after each release, but for the JVM libraries only security updates (`open-pull-requests-limit: 0`; `make
@@ -431,16 +461,18 @@ one that adds an issue of any severity. Its detekt rules ask for a KDoc comment 
 every one has one, so a new public declaration needs one too, in tests as well. It also flags a Markdown list with no
 blank line before it, emphasis with a space inside its markers, and a catch of `Exception` or `Throwable`. Its findings
 are on the pull request's page there, or from the command line: `codacy pull-request <number>` (add `--diff`), and
-`codacy issues -O` for `master`. A pull request's count of fixed issues runs low (#44 showed 1 and fixed 179), so
+`codacy issues -O` for `master` (Codacy's default branch; it analyzes `develop` only once that is switched on there). A
+pull request's count of fixed issues runs low (#44 showed 1 and fixed 179), so
 compare `master`'s counts before and after a merge. The issues left on `master` are deliberate or noise: Markdown in
 `docs/` and the release notes, repeated strings in tests and slide text, the generic catches that are boundaries
 (`ContentService.answering`, for one), and SQL Server rules applied to the Postgres migrations.
 
-**Merging and releases on GitHub** (repository settings, so nothing here shows them): `master` takes a pull request
-with its required checks passed and one approving review of its latest push. The owner can't approve their own, so they
-merge it with `gh pr merge <number> --squash --admin`. That skips the required checks as well, so use it only when the
-owner asks for the merge, and after every check has passed. Only an administrator can create, move, or delete a tag,
-and a published release is immutable: its tag can't be moved and its version can't be used again.
+**Merging and releases on GitHub** (repository settings, so nothing here shows them): `develop` and `master` take a pull
+request with its required checks passed and one approving review of its latest push. The owner can't approve their own,
+so they merge it with `gh pr merge <number> --squash --admin` (`--merge` for a merge of `master` into `develop`). That
+skips the required checks as well, so use it only when the owner asks for the merge, and after every check has passed.
+Only an administrator can create, move, or delete a tag, and a published release is immutable: its tag can't be moved
+and its version can't be used again.
 
 ## Gotchas
 
@@ -459,13 +491,15 @@ and a published release is immutable: its tag can't be moved and its version can
   `NoSuchMethodError`, and the build cache kept the stale output, so even `./gradlew clean` restored it and the
   classes stayed up to date under `--no-build-cache`. `./gradlew compileTestKotlinJvm --rerun` recompiles them and
   replaces the cached copy.
-- `make release` pushes the jar `make ci` built and smoke-tested (`_docker-push` builds nothing), and labels the
-  image with the commit (`org.opencontainers.image.revision`, `APP_REVISION`). If the GitHub release then fails, a
-  second `make release` refuses (the image is on Docker Hub), and `make release-github` finishes it, once it has checked
-  that the image on Docker Hub was built from HEAD. The image's user owns neither `/app` nor the jar. The Gradle wrapper
-  checks the distribution's `distributionSha256Sum`; `make upgrade-wrapper` fetches the new one from Gradle. The docs
-  site builds with `uv sync --locked`, and `website.yml` also runs when the Makefile changes. `/version` ends with the
-  server's start (`Started: <instant>`), which `make railway-restart` waits on to change.
+- `make release` pushes the jar `make ci` built and smoke-tested (`_docker-push` builds nothing), and labels the image
+  with the commit (`org.opencontainers.image.revision`, `APP_REVISION`). If the GitHub release then fails, a second
+  `make release` refuses (the image is on Docker Hub), and `make release-github` finishes it, once it has checked that
+  the image on Docker Hub was built from HEAD. It ends with `make release-promote`, which goes by the release's tag on
+  origin, not HEAD, so a merge to `develop` during the release neither blocks it nor reaches `master`. The image's user
+  owns neither `/app` nor the jar. The Gradle wrapper checks the distribution's `distributionSha256Sum`; `make
+  upgrade-wrapper` fetches the new one from Gradle. The docs site builds with `uv sync --locked`, and `website.yml` also
+  runs when the Makefile changes. `/version` ends with the server's start (`Started: <instant>`), which `make
+  railway-restart` waits on to change.
 - There is no Procfile. Both Railway services run the Docker image, whose `ENTRYPOINT` starts the jar with no
   arguments; a host that builds from source starts `java -jar build/libs/history-walk.jar` itself. Either way the port
   is the platform's `PORT` when it sets one, else 8080 (`application.yaml`, `"$PORT:8080"`), and a `-port=...`
