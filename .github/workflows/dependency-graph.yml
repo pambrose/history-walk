@@ -39,7 +39,7 @@ jobs:
           distribution: temurin
           java-version: 25
 
-      - uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         env:
           # GitHub keeps the newest graph of each correlator, which is otherwise named for this job. This is the name
           # used when one job, submit, did both, so each graph goes on replacing the last rather than adding to it.
@@ -59,7 +59,7 @@ jobs:
     steps:
       # Downloads this run's graph and submits it, without running Gradle. No checkout, and no Gradle cache: the job
       # takes nothing from the build but the graph.
-      - uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           dependency-graph: download-and-submit
           cache-disabled: true
