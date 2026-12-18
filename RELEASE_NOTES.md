@@ -1,5 +1,42 @@
 # Release notes
 
+## History Walk 1.5.1 — 2026-12-18
+
+A maintenance release: library updates, and a safer path from a pull request to a release. Nothing changes in the walk
+itself.
+
+### For teachers
+
+- **Nothing changes for you or your students.** The walk, the class pages, and the admin page work as in 1.5.0.
+
+### For administrators
+
+- **No new settings and no database changes**, and the page's interface with the server is unchanged, so open pages
+  aren't asked to reload: each picks up 1.5.1 at its next load. `make railway-redeploy` deploys both walks from the new
+  image and waits until each reports 1.5.1.
+- **Library updates in the server**: Ktor 3.6.3, Exposed 1.6.2, Flyway 13.15.0, and Logback 1.6.10. GitHub's advisory
+  database lists nothing against the versions in 1.5.0, so there is no hurry to deploy.
+- **Coming from 1.3.3 or earlier?** Read 1.4.0's notes first: a page left open from 1.3.3 can't reach the new server
+  and must be reloaded by hand, so deploy outside class time. From 1.2.1 or earlier, the *Before you deploy* steps in
+  1.3.0's notes apply too.
+
+### For contributors
+
+- **`make release` asks about the commits first.** It lists every commit since the last release with its pull request
+  and who merged it, marks any you did not merge, and builds only after a yes. `make release-commits` shows the list on
+  its own.
+- **A pull request to `master` needs an approving review** of its latest push, and a new push cancels an earlier
+  approval. An administrator can still merge their own.
+- **Releases are immutable from this one on.** A published release's tag can't be moved, and its version can't be used
+  again, so a bad release is fixed by a new version. Only an administrator can create, move, or delete a tag.
+- **CI builds with read-only tokens.** The dependency graph and the image scan's findings are sent by jobs of their own
+  (`submit` and `image-scan-upload`), which run none of the repository's code.
+- kotlinter 6.0.0, a major release, wants braces on every branch of a `when` once one branch has them or spans lines;
+  `make format` adds them. Gradle is 9.9.4, and `astral-sh/setup-uv` 10.4.2 in CI. The docs site builds with Zensical
+  0.1.7 and PyMdown Extensions 14.0.
+
+**Full Changelog**: <https://github.com/pambrose/history-walk/compare/1.5.0...1.5.1>
+
 ## History Walk 1.5.0 — 2026-12-07
 
 A platform release: the release candidates of KVision 10, Kotlin 2.5, and Kilua RPC that 1.4.0 moved to give way to

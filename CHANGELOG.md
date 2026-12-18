@@ -6,6 +6,12 @@ All notable changes to History Walk are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-18
+
+A maintenance release: library updates, a look at the commits before `make release` builds anything, and CI builds that
+no longer hold a token that can write to the repository. No new settings and no database changes; `apiVersion` stays
+1.1.0.
+
 ### Added
 
 - `make release-commits` lists the commits since the last release with who merged each one's pull request, and marks any
@@ -14,13 +20,17 @@ All notable changes to History Walk are recorded here. The format follows
 ### Changed
 
 - Ktor 3.6.3 (was 3.6.2), Exposed 1.6.2 (was 1.6.1), Flyway 13.15.0 (was 13.13.0), Logback 1.6.10 (was 1.6.8),
-  kotlinter 6.0.0 (was 5.7.1), and Gradle 9.9.4 (was 9.9.3).
+  kotlinter 6.0.0 (was 5.7.1), and Gradle 9.9.4 (was 9.9.3). kotlinter 6 wants braces on every branch of a `when` once
+  one branch has them or spans lines, so `EnvVar.kt` is reformatted.
 - The docs site builds with Zensical 0.1.7 (was 0.1.5) and PyMdown Extensions 14.0 (was 13.1.2).
 - CI: `astral-sh/setup-uv` 10.4.2 (was 10.4.0).
 - CI: the dependency graph workflow runs Gradle in a read-only job and submits the graph from a second one, so the build
   never holds a token that can write to the repository.
 - CI: the Security workflow's `image-scan` job builds and scans the image with read access only, and a new
   `image-scan-upload` job sends its findings to code scanning.
+- GitHub settings: a pull request to `master` needs an approving review of its latest push, releases are immutable from
+  this one on, only an administrator can create, move, or delete a tag, the default workflow token is read-only, and
+  secret scanning blocks a push that holds a known kind of secret.
 
 ## [1.5.0] - 2026-12-07
 
@@ -591,7 +601,8 @@ the original classroom app; [History](#history) at the end tells the story in or
   CI (#5, #7); five waves of fixes from a code review of 24 issues (#9–#12, #14); the admin page's student view
   (#13); `make docker-push` and version 1.1.0 (#16); and the documentation site (#17).
 
-[Unreleased]: https://github.com/pambrose/history-walk/compare/1.5.0...HEAD
+[Unreleased]: https://github.com/pambrose/history-walk/compare/1.5.1...HEAD
+[1.5.1]: https://github.com/pambrose/history-walk/compare/1.5.0...1.5.1
 [1.5.0]: https://github.com/pambrose/history-walk/compare/1.4.2...1.5.0
 [1.4.2]: https://github.com/pambrose/history-walk/compare/1.4.1...1.4.2
 [1.4.1]: https://github.com/pambrose/history-walk/compare/1.4.0...1.4.1

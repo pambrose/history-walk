@@ -95,6 +95,14 @@ class or function with no KDoc comment, or a Markdown list with no blank line be
 request's page at [app.codacy.com](https://app.codacy.com/gh/pambrose/history-walk); with the Codacy Cloud CLI,
 `codacy pull-request <number>` lists them.
 
+## Merging to master
+
+GitHub merges a pull request to `master` once the required checks pass and someone other than the author of its latest
+push has approved it. A new push cancels an earlier approval.
+
+An administrator can merge without a review, their own pull requests included: `gh pr merge <number> --squash --admin`,
+or the bypass option on the pull request's page. That skips the required checks too, so wait for them to pass first.
+
 ## Where things are
 
 | Path | Holds |
