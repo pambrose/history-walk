@@ -37,7 +37,7 @@ jobs:
 
       # setup-gradle saves its cache only on the default branch unless told otherwise, and master moves only at a release,
       # so pull requests to develop would restore a cache as old as the last one. Pushes to develop save it too.
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/develop' && github.ref != 'refs/heads/master' }}
 
