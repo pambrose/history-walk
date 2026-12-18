@@ -174,7 +174,8 @@ A host that runs containers can run the image `make docker-push` publishes; the 
 
 ```bash
 make release-check   # lists every reason this checkout can't be released yet; publishes nothing
-make release         # make ci, then asks once, pushes the image to Docker Hub, creates the GitHub release
+make release-commits # lists the commits since the last release and who merged them; builds nothing
+make release         # asks about those commits, runs make ci, asks again, pushes the image, creates the GitHub release
 ```
 
 The GitHub release is tagged with the version (`X.Y.Z`), titled with a `v` (`vX.Y.Z`), and takes its notes from the

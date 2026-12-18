@@ -6,6 +6,11 @@ All notable changes to History Walk are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `make release-commits` lists the commits since the last release with who merged each one's pull request, and marks any
+  you did not merge. `make release` shows the list and asks about it before it builds anything.
+
 ### Changed
 
 - Ktor 3.6.3 (was 3.6.2), Exposed 1.6.2 (was 1.6.1), Flyway 13.15.0 (was 13.13.0), Logback 1.6.10 (was 1.6.8),
