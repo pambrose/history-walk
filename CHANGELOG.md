@@ -6,6 +6,11 @@ All notable changes to History Walk are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-12-20
+
+A library update. The server's only change is common-utils, whose JVM code is 6.0.0's, so the walk works as in 1.5.2.
+No new settings and no database changes; `apiVersion` stays 1.1.0.
+
 ### Changed
 
 - common-utils 6.1.0 (was 6.0.0). Its JVM code is the same as 6.0.0's, and the Ktor and Exposed versions it brings are
@@ -638,7 +643,8 @@ the original classroom app; [History](#history) at the end tells the story in or
   CI (#5, #7); five waves of fixes from a code review of 24 issues (#9–#12, #14); the admin page's student view
   (#13); `make docker-push` and version 1.1.0 (#16); and the documentation site (#17).
 
-[Unreleased]: https://github.com/pambrose/history-walk/compare/1.5.2...HEAD
+[Unreleased]: https://github.com/pambrose/history-walk/compare/1.5.3...HEAD
+[1.5.3]: https://github.com/pambrose/history-walk/compare/1.5.2...1.5.3
 [1.5.2]: https://github.com/pambrose/history-walk/compare/1.5.1...1.5.2
 [1.5.1]: https://github.com/pambrose/history-walk/compare/1.5.0...1.5.1
 [1.5.0]: https://github.com/pambrose/history-walk/compare/1.4.2...1.5.0
