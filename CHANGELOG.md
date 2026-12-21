@@ -6,6 +6,11 @@ All notable changes to History Walk are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- common-utils 6.1.0 (was 6.0.0). Its JVM code is the same as 6.0.0's, and the Ktor and Exposed versions it brings are
+  the ones the server already uses.
+
 ## [1.5.2] - 2026-12-18
 
 A release of the project rather than the app: pull requests now wait on a `develop` branch, and `master` holds the last

@@ -26,7 +26,7 @@ mockk = "1.14.13"
 testcontainers = "2.0.5"
 logging = "8.0.7"
 postgresql = "42.7.15"
-utils = "6.0.0"
+utils = "6.1.0"
 
 [plugins]
 config = { id = "com.github.gmazzo.buildconfig", version.ref = "config" }
