@@ -1,5 +1,30 @@
 # Release notes
 
+## History Walk 1.5.3 — 2026-12-20
+
+A maintenance release: one library update. Nothing changes in the walk itself.
+
+### For teachers
+
+- **Nothing changes for you or your students.** The walk, the class pages, and the admin page work as in 1.5.2.
+
+### For administrators
+
+- **There is no need to hurry to deploy it.** The server's only change is common-utils 6.1.0, whose code is 6.0.0's;
+  every other library it runs is the same version as in 1.5.2. When you do, `make railway-redeploy` deploys both
+  walks from the new image and waits until each reports 1.5.3.
+- **No new settings and no database changes**, and the page's interface with the server is unchanged, so open pages
+  aren't asked to reload.
+- **Coming from 1.3.3 or earlier?** Read 1.4.0's notes first: a page left open from 1.3.3 can't reach the new server
+  and must be reloaded by hand, so deploy outside class time. From 1.2.1 or earlier, the *Before you deploy* steps in
+  1.3.0's notes apply too.
+
+### For contributors
+
+- common-utils 6.1.0 (was 6.0.0). It no longer publishes wasmJs or Native artifacts, which this project doesn't use.
+
+**Full Changelog**: <https://github.com/pambrose/history-walk/compare/1.5.2...1.5.3>
+
 ## History Walk 1.5.2 — 2026-12-18
 
 A maintenance release for the people who work on History Walk: changes now wait on a branch of their own until a
