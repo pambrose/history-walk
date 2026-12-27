@@ -6,6 +6,10 @@ All notable changes to History Walk are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- CI: `github/codeql-action/upload-sarif` 4.39.7 (was 4.39.6) and `actions/upload-pages-artifact` 5.0.1 (was 5.0.0).
+
 ## [1.5.3] - 2026-12-20
 
 A library update. The server's only change is common-utils, whose JVM code is 6.0.0's, so the walk works as in 1.5.2.
