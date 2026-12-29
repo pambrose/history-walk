@@ -46,6 +46,8 @@ Two numbers in `gradle.properties` describe a release:
    `master`. If only `master` is left to move, run `make release-promote`.
    GitHub keeps a published release as it is: its tag can't be moved, and the version can't be used again, even once
    the release is deleted. Its title and notes can still be edited. Fix a bad release with a new version.
+   The same goes for a tag with no release. Only an administrator can create a tag, and nobody can move or delete one,
+   so a version tag pushed to the wrong commit uses up its number: bump the version.
 4. Deploy each walk: on Railway, `make railway-redeploy` pulls the new image and waits until each walk reports the new
    version. Each deployment migrates its database as it starts, so when the release notes list a migration that moves
    stored data (1.3.0's `V005` moves saved places to renamed slides), take a [backup](database.md) of each walk's
@@ -85,9 +87,10 @@ A fix the last release can't wait for goes to `master`, since `develop` holds wo
     ```
 
     Where the changelogs conflict, keep `develop`'s Unreleased section above the hotfix's. Merge the pull request with a
-    merge commit (`gh pr merge <number> --merge`), never a squash: `develop` then holds every commit `master` does, and
-    the next release can fast-forward `master` again. That release's list of commits marks the merge inside the branch
-    with a `!`, since no pull request was merged as that commit.
+    merge commit (`gh pr merge <number> --merge --delete-branch`), never a squash: `develop` then holds every commit
+    `master` does, and the next release can fast-forward `master` again. That release's list of commits marks the merge
+    inside the branch with a `!`, since no pull request was merged as that commit. Deleting the branch leaves its name
+    free for the next hotfix.
 
 Don't open that pull request from `master` itself: `master` is behind `develop`, so GitHub won't merge it, and its
 **Update branch** button would merge `develop` into `master`.
