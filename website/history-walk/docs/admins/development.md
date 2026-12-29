@@ -114,6 +114,8 @@ git switch --no-track -c <branch> origin/develop
 gh pr create --base develop
 ```
 
+Nobody can push to `develop` directly, administrators included: every change to it is a pull request.
+
 The Base Branch check fails a pull request opened against `master` by mistake; `gh pr edit <number> --base develop`
 moves it. Dependabot's version updates go to `develop` by themselves, but its security updates always open against
 `master`, so move those the same way. Never merge, squash, or rebase `develop` into `master`: their histories would
@@ -127,6 +129,11 @@ Merge a pull request, into either branch, once every check on it has passed. It 
 gh pr checks <number>
 gh pr merge <number> --squash --delete-branch
 ```
+
+GitHub deletes the merged branch by itself, and `--delete-branch` deletes your local copy of it too.
+
+The workflows don't run on a first-time contributor's pull request from a fork until you approve them on its page. Read
+the change first, since they run its code.
 
 GitHub requires only some of the checks: GitGuardian, `test`, `lint`, and `docker-image`, and `base-branch` on `master`.
 It would also merge one whose image scan, npm lock scan, workflow audit, docs build, or Codacy check failed or is still
@@ -142,8 +149,10 @@ another merges. `gh pr update-branch <number>` brings it up to date; then wait f
 The pull request that brings `master` back into `develop` after a [hotfix](releases.md#hotfixes) is the exception. Merge
 it with `--merge` in place of `--squash`, and don't rebase it: `develop` has to keep `master`'s own commits.
 
-An administrator can also merge one whose checks failed, with `--admin`, which `gh` suggests when a merge is refused, or
-the bypass option on the pull request's page. Don't do that: fix what failed, and merge once the checks pass.
+On `develop` the required checks hold for administrators too. On `master` they don't, since `make release` has to push
+to it, so an administrator can merge a hotfix whose checks failed, with `--admin`, which `gh` suggests when a merge is
+refused, or the bypass option on the pull request's page. Don't do that: fix what failed, and merge once the checks
+pass.
 
 ## Where things are
 

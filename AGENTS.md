@@ -91,12 +91,13 @@ workflow audit, docs build, or Codacy check failed or is still running.
   `image-scan-upload` and `deploy`. GitGuardian's has to say `pass`: when it finds a secret it says `skipping` (a
   neutral result), which GitHub accepts.
 - Then run `gh pr merge <number> --squash --delete-branch`, with `--merge` in place of `--squash` for the one that
-  brings `master` back into `develop`.
+  brings `master` back into `develop`. GitHub deletes a merged branch by itself; the flag deletes the local copy too.
 - GitHub refuses a pull request that is behind its base, however green. `gh pr update-branch <number>` brings it up to
   date, which starts the checks again.
 - Don't rebase the one that brings `master` back into `develop`, which would drop `master`'s commits.
-- Don't add `--admin`, though `gh` suggests it when a merge is refused: it merges a pull request whose checks failed
-  too. Leaving it out is no guard by itself, since the checks don't bind an administrator, so go by `gh pr checks`.
+- Don't add `--admin`, though `gh` suggests it when a merge is refused. The required checks bind an administrator on
+  `develop`, which takes no direct push from one either. They don't on `master`, which `make release` has to push to, so
+  there it merges a pull request whose checks failed, and leaving it out is no guard by itself: go by `gh pr checks`.
 
 Only an administrator can create a tag, and nobody can move or delete one, so a version tag pushed by mistake uses up
 its number: bump the version. A published release is immutable but for its title and notes, and its version can't be
@@ -389,6 +390,10 @@ Kotest `StringSpec` on both targets. A spec in `src/commonTest` (`ReasonRuleTest
   security headers on a page, a 404, and a 500, and HSTS in production only.
 - `BranchWorkflowTest` (no database) reads `.github` and the Makefile, which are inputs of the test task, and runs the
   Base Branch script with `bash` (see Branches).
+- `ReleaseTargetsTest` (no database) runs the Makefile's `release-check`, `release-github`, and `release-promote` in a
+  scratch repository, with stand-ins for `gh` and `docker` first on its path, so it publishes nothing: a version whose
+  tag is on another commit is refused, and a GitHub or an origin that can't be read is never taken for a missing release
+  or tag.
 - `SlideContentTest` walks both real decks from the root and fails on a path name that does not find its slide, a
   slide shared between two parents, a go-back past the root, a missing image, an image whose `alt` is empty or `Pic`,
   or a success slide whose title differs from the deck's (the summary page counts successes by that title).

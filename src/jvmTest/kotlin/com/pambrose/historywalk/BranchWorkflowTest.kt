@@ -192,7 +192,7 @@ class BranchWorkflowTest : StringSpec() {
         .directory(repository)
         .redirectErrorStream(true)
         .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-        .apply { environment() += GIT_ENVIRONMENT + environment }
+        .apply { environment() += SCRATCH_GIT_ENVIRONMENT + environment }
         .start()
     withClue("bash ran the script") { process.waitFor(30, TimeUnit.SECONDS) shouldBe true }
     return process.exitValue()
@@ -220,16 +220,6 @@ class BranchWorkflowTest : StringSpec() {
     // These publish from master, the last release: GitHub's alerts read the default branch's dependency graph, and the
     // docs site describes what the walks run
     private val MASTER_ONLY = setOf("dependency-graph.yml" to "push", "website.yml" to "push")
-
-    private val GIT_ENVIRONMENT =
-      mapOf(
-        "GIT_CONFIG_GLOBAL" to "/dev/null",
-        "GIT_CONFIG_NOSYSTEM" to "1",
-        "GIT_AUTHOR_NAME" to "test",
-        "GIT_AUTHOR_EMAIL" to "test@example.com",
-        "GIT_COMMITTER_NAME" to "test",
-        "GIT_COMMITTER_EMAIL" to "test@example.com",
-      )
 
     // A release, then work on develop, a hotfix on master, and master merged back into develop; then a branch cut from
     // each, with a fix of its own. The workflow's checkout has the two branches as origin's.

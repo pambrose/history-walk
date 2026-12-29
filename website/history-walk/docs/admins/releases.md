@@ -47,8 +47,8 @@ Two numbers in `gradle.properties` describe a release:
    Last, it fast-forwards `master` to the release, which publishes this site from it. That push is never forced, and
    GitHub lets only an administrator make it.
    If the GitHub release fails after the push (`gh` signed out, the network), run `make release-github` to finish it:
-   it checks that the image on Docker Hub was built from the current commit, then creates the release and moves
-   `master`. If only `master` is left to move, run `make release-promote`.
+   it checks that the image on Docker Hub was built from the current commit, and that the version's tag isn't on another
+   one, then creates the release and moves `master`. If only `master` is left to move, run `make release-promote`.
    GitHub keeps a published release as it is: its tag can't be moved, and the version can't be used again, even once
    the release is deleted. Its title and notes can still be edited. Fix a bad release with a new version.
    The same goes for a tag with no release. Only an administrator can create a tag, and nobody can move or delete one,
