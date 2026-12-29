@@ -11,7 +11,6 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import java.io.File
-import java.util.concurrent.TimeUnit
 
 /**
  * Pull requests go to develop, and master holds the last release, which the docs site is published from (AGENTS.md's
@@ -23,7 +22,8 @@ class BranchWorkflowTest : StringSpec() {
 
   init {
     beforeSpec {
-      withClue("git made the scratch repository") { bash(HOTFIX_HISTORY) shouldBe 0 }
+      val made = bash(HOTFIX_HISTORY)
+      withClue("git made the scratch repository\n${made.output}") { made.exitCode shouldBe 0 }
     }
 
     // One that left out develop would never check what is merged, and one that left out master would never check a hotfix
@@ -180,23 +180,13 @@ class BranchWorkflowTest : StringSpec() {
     base: String,
     head: String,
     commit: String,
-  ): Boolean = bash(script, mapOf("BASE_REF" to base, "HEAD_REF" to head, "HEAD_SHA" to commit)) == 0
+  ): Boolean = bash(script, mapOf("BASE_REF" to base, "HEAD_REF" to head, "HEAD_SHA" to commit)).exitCode == 0
 
-  // The exit code of a script run as a workflow runs one, in the scratch repository, away from the user's git settings
+  // Runs a script as a workflow runs one, in the scratch repository
   private fun bash(
     script: String,
     environment: Map<String, String> = emptyMap(),
-  ): Int {
-    val process =
-      ProcessBuilder("bash", "-e", "-c", script)
-        .directory(repository)
-        .redirectErrorStream(true)
-        .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-        .apply { environment() += GIT_ENVIRONMENT + environment }
-        .start()
-    withClue("bash ran the script") { process.waitFor(30, TimeUnit.SECONDS) shouldBe true }
-    return process.exitValue()
-  }
+  ): ScratchRun = runInScratch(repository, "bash", "-e", "-c", script, environment = environment)
 
   // A target's recipe: the tab-indented lines after its rule, `target: ## help`, not a `target: VARIABLE := value` line
   private fun recipe(
@@ -220,16 +210,6 @@ class BranchWorkflowTest : StringSpec() {
     // These publish from master, the last release: GitHub's alerts read the default branch's dependency graph, and the
     // docs site describes what the walks run
     private val MASTER_ONLY = setOf("dependency-graph.yml" to "push", "website.yml" to "push")
-
-    private val GIT_ENVIRONMENT =
-      mapOf(
-        "GIT_CONFIG_GLOBAL" to "/dev/null",
-        "GIT_CONFIG_NOSYSTEM" to "1",
-        "GIT_AUTHOR_NAME" to "test",
-        "GIT_AUTHOR_EMAIL" to "test@example.com",
-        "GIT_COMMITTER_NAME" to "test",
-        "GIT_COMMITTER_EMAIL" to "test@example.com",
-      )
 
     // A release, then work on develop, a hotfix on master, and master merged back into develop; then a branch cut from
     // each, with a fix of its own. The workflow's checkout has the two branches as origin's.

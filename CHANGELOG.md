@@ -9,7 +9,7 @@ All notable changes to History Walk are recorded here. The format follows
 ### Changed
 
 - GitHub settings: a pull request no longer needs an approving review, and nobody, administrators included, can move or
-  delete a tag.
+  delete a tag. On `develop` the required checks now hold for administrators too, and GitHub deletes a merged branch.
 - CI: `github/codeql-action/upload-sarif` 4.39.7 (was 4.39.6) and `actions/upload-pages-artifact` 5.0.1 (was 5.0.0).
 
 ### Fixed
@@ -17,6 +17,11 @@ All notable changes to History Walk are recorded here. The format follows
 - `make release-check` names the pull requests merged since the last release that GitGuardian did not pass. It used to
   look for GitGuardian's result on the release commit, which never has one, so a secret went unnoticed. Once you have
   looked into them, `SECRETS_REVIEWED="<numbers>"` lets the release go on.
+- `make release-github` refuses a version whose tag is already on another commit. GitHub would have released that commit
+  rather than the one the image was built from.
+- `make release-check`, `make release-github`, and `make release-promote` say when they can't read GitHub, where they
+  took it for a version with no release or no tag. `make release-github` also shows why it can't read the image on
+  Docker Hub, where it took it for one that isn't there.
 - The Base Branch check fails a `hotfix/` branch cut from `develop`, which would have taken unreleased work into
   `master`.
 - Code scanning alerts for the client's npm packages name `.kotlin-js-store/yarn.lock`, not a `yarn.lock` that isn't

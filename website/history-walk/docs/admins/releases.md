@@ -23,9 +23,10 @@ Two numbers in `gradle.properties` describe a release:
    green.
 2. On an up-to-date `develop`, run `make release-check`. It publishes nothing; it lists every reason the checkout
    can't be released yet: a dirty tree, another branch, a commit not on GitHub, a missing changelog or release-notes
-   section, a tag or GitHub release that already exists, CI that hasn't passed for the commit (the Tests, Lint, Docker
-   Image, and Security workflows must all have run, the Security workflow's scans of the image and of the client's npm
-   lock included), Docker not running, or the version already on Docker Hub. Two more come of the two branches:
+   section, the version's tag on another commit, a GitHub release that already exists, CI that hasn't passed for the
+   commit (the Tests, Lint, Docker Image, and Security workflows must all have run, the Security workflow's scans of the
+   image and of the client's npm lock included), Docker not running, or the version already on Docker Hub. Two more come
+   of the two branches:
     - `master` has a commit `develop` lacks, so it can't fast-forward to the release: merge the
       [hotfix](#hotfixes) back first.
     - A scan last passed more than 7 days ago. The weekly scan runs on `master`, so a commit on `develop` is scanned
@@ -47,8 +48,8 @@ Two numbers in `gradle.properties` describe a release:
    Last, it fast-forwards `master` to the release, which publishes this site from it. That push is never forced, and
    GitHub lets only an administrator make it.
    If the GitHub release fails after the push (`gh` signed out, the network), run `make release-github` to finish it:
-   it checks that the image on Docker Hub was built from the current commit, then creates the release and moves
-   `master`. If only `master` is left to move, run `make release-promote`.
+   it checks that the image on Docker Hub was built from the current commit, and that the version's tag isn't on another
+   one, then creates the release and moves `master`. If only `master` is left to move, run `make release-promote`.
    GitHub keeps a published release as it is: its tag can't be moved, and the version can't be used again, even once
    the release is deleted. Its title and notes can still be edited. Fix a bad release with a new version.
    The same goes for a tag with no release. Only an administrator can create a tag, and nobody can move or delete one,

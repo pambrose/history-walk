@@ -70,7 +70,8 @@ the default branch, as the base. Branch from, plan against, and rebase onto `ori
 dependency graph all read it. `make release` moves it, fast-forwarding it to the release commit on `develop`
 (`make release-promote`), so don't squash, merge, or rebase `develop` into it, which would leave the two histories
 apart. The `Base Branch` workflow (`base-branch.yml`) fails a pull request into `master` from any branch but a `hotfix/`
-one, and from one that carries `develop`'s unreleased commits, and `master`'s branch protection requires it.
+one, and from one that carries `develop`'s unreleased commits, and `master`'s branch protection requires it. `develop`
+takes no direct push, an administrator's included.
 
 Dependabot's version updates go to `develop` (`target-branch`), but its security updates open against `master` whatever
 the config says: retarget each with `gh pr edit <number> --base develop`. A fix the last release can't wait for goes to
@@ -91,12 +92,13 @@ workflow audit, docs build, or Codacy check failed or is still running.
   `image-scan-upload` and `deploy`. GitGuardian's has to say `pass`: when it finds a secret it says `skipping` (a
   neutral result), which GitHub accepts.
 - Then run `gh pr merge <number> --squash --delete-branch`, with `--merge` in place of `--squash` for the one that
-  brings `master` back into `develop`.
+  brings `master` back into `develop`. GitHub deletes a merged branch by itself; the flag deletes the local copy too.
 - GitHub refuses a pull request that is behind its base, however green. `gh pr update-branch <number>` brings it up to
   date, which starts the checks again.
 - Don't rebase the one that brings `master` back into `develop`, which would drop `master`'s commits.
-- Don't add `--admin`, though `gh` suggests it when a merge is refused: it merges a pull request whose checks failed
-  too. Leaving it out is no guard by itself, since the checks don't bind an administrator, so go by `gh pr checks`.
+- Don't add `--admin`, though `gh` suggests it when a merge is refused. The required checks bind an administrator on
+  `develop` but not on `master`, which `make release` has to push to, so there a merge can go through with failed
+  checks, with or without the flag: go by `gh pr checks`.
 
 Only an administrator can create a tag, and nobody can move or delete one, so a version tag pushed by mistake uses up
 its number: bump the version. A published release is immutable but for its title and notes, and its version can't be
@@ -389,6 +391,10 @@ Kotest `StringSpec` on both targets. A spec in `src/commonTest` (`ReasonRuleTest
   security headers on a page, a 404, and a 500, and HSTS in production only.
 - `BranchWorkflowTest` (no database) reads `.github` and the Makefile, which are inputs of the test task, and runs the
   Base Branch script with `bash` (see Branches).
+- `ReleaseTargetsTest` (no database) runs the Makefile's `release-check`, `release-github`, and `release-promote` in a
+  scratch repository, with stand-ins for `gh` and `docker` first on its path, so it publishes nothing. It checks that
+  they refuse a version whose tag is on another commit, and tell a GitHub, an origin, or a Docker Hub they can't read
+  from a missing release, tag, or image.
 - `SlideContentTest` walks both real decks from the root and fails on a path name that does not find its slide, a
   slide shared between two parents, a go-back past the root, a missing image, an image whose `alt` is empty or `Pic`,
   or a success slide whose title differs from the deck's (the summary page counts successes by that title).
