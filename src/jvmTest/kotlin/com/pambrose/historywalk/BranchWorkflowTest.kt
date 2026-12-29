@@ -2,6 +2,7 @@ package com.pambrose.historywalk
 
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainInOrder
@@ -18,7 +19,13 @@ import java.util.concurrent.TimeUnit
  * target, the Base Branch check, and the release's fast-forward of master.
  */
 class BranchWorkflowTest : StringSpec() {
+  private val repository = tempdir("base-branch")
+
   init {
+    beforeSpec {
+      withClue("git made the scratch repository") { bash(HOTFIX_HISTORY) shouldBe 0 }
+    }
+
     // One that left out develop would never check what is merged, and one that left out master would never check a hotfix
     "every workflow a push or pull request runs does so on develop and master, but those that publish from master" {
       val wrong =
@@ -96,7 +103,21 @@ class BranchWorkflowTest : StringSpec() {
         Triple(MASTER, "fix/hotfix/broken-link", false),
       ).forEach { (base, head, passes) ->
         withClue("a pull request from $head into $base") {
-          passesBaseBranch(script, base, head) shouldBe passes
+          passesBaseBranch(script, base, head, FROM_MASTER) shouldBe passes
+        }
+      }
+    }
+
+    // The branch's name says nothing of where it was cut. The history here is the one a hotfix leaves: develop holds
+    // unreleased work and, merged back, everything master does. The script needs both branches and the pull request's
+    // commits, so the workflow has to check out the whole history.
+    "the Base Branch check refuses a hotfix branch that carries develop's unreleased commits" {
+      val workflow = WORKFLOWS.resolve("base-branch.yml").readLines()
+      workflow.map { it.trim() } shouldContain "fetch-depth: 0"
+      val script = runScript(workflow)
+      listOf(FROM_MASTER to true, FROM_DEVELOP to false, DEVELOP to false).forEach { (cutFrom, passes) ->
+        withClue("a hotfix branch at $cutFrom") {
+          passesBaseBranch(script, MASTER, "hotfix/broken-link", cutFrom) shouldBe passes
         }
       }
     }
@@ -158,15 +179,23 @@ class BranchWorkflowTest : StringSpec() {
     script: String,
     base: String,
     head: String,
-  ): Boolean {
+    commit: String,
+  ): Boolean = bash(script, mapOf("BASE_REF" to base, "HEAD_REF" to head, "HEAD_SHA" to commit)) == 0
+
+  // The exit code of a script run as a workflow runs one, in the scratch repository, away from the user's git settings
+  private fun bash(
+    script: String,
+    environment: Map<String, String> = emptyMap(),
+  ): Int {
     val process =
       ProcessBuilder("bash", "-e", "-c", script)
+        .directory(repository)
         .redirectErrorStream(true)
         .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-        .apply { environment() += mapOf("BASE_REF" to base, "HEAD_REF" to head) }
+        .apply { environment() += GIT_ENVIRONMENT + environment }
         .start()
     withClue("bash ran the script") { process.waitFor(30, TimeUnit.SECONDS) shouldBe true }
-    return process.exitValue() == 0
+    return process.exitValue()
   }
 
   // A target's recipe: the tab-indented lines after its rule, `target: ## help`, not a `target: VARIABLE := value` line
@@ -183,11 +212,43 @@ class BranchWorkflowTest : StringSpec() {
     private val WORKFLOWS = File(".github/workflows")
     private const val DEVELOP = "develop"
     private const val MASTER = "master"
+    private const val FROM_MASTER = "from-master"
+    private const val FROM_DEVELOP = "from-develop"
     private val EVENT = Regex("""^ {2}([a-z_]+):.*""")
     private val BRANCHES = Regex("""^ {4}branches: \[(.*)]\s*""")
 
     // These publish from master, the last release: GitHub's alerts read the default branch's dependency graph, and the
     // docs site describes what the walks run
     private val MASTER_ONLY = setOf("dependency-graph.yml" to "push", "website.yml" to "push")
+
+    private val GIT_ENVIRONMENT =
+      mapOf(
+        "GIT_CONFIG_GLOBAL" to "/dev/null",
+        "GIT_CONFIG_NOSYSTEM" to "1",
+        "GIT_AUTHOR_NAME" to "test",
+        "GIT_AUTHOR_EMAIL" to "test@example.com",
+        "GIT_COMMITTER_NAME" to "test",
+        "GIT_COMMITTER_EMAIL" to "test@example.com",
+      )
+
+    // A release, then work on develop, a hotfix on master, and master merged back into develop; then a branch cut from
+    // each, with a fix of its own. The workflow's checkout has the two branches as origin's.
+    private val HOTFIX_HISTORY =
+      """
+      git init -q -b master .
+      git commit -q --allow-empty -m release
+      git switch -q -c develop
+      git commit -q --allow-empty -m unreleased
+      git switch -q master
+      git commit -q --allow-empty -m hotfix
+      git switch -q develop
+      git merge -q --no-ff -m merge-back master
+      git switch -q -c $FROM_DEVELOP develop
+      git commit -q --allow-empty -m fix
+      git switch -q -c $FROM_MASTER master
+      git commit -q --allow-empty -m fix
+      git update-ref refs/remotes/origin/master master
+      git update-ref refs/remotes/origin/develop develop
+      """.trimIndent()
   }
 }

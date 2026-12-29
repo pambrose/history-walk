@@ -70,7 +70,7 @@ the default branch, as the base. Branch from, plan against, and rebase onto `ori
 dependency graph all read it. `make release` moves it, fast-forwarding it to the release commit on `develop`
 (`make release-promote`), so don't squash, merge, or rebase `develop` into it, which would leave the two histories
 apart. The `Base Branch` workflow (`base-branch.yml`) fails a pull request into `master` from any branch but a `hotfix/`
-one, and `master`'s branch protection requires it.
+one, and from one that carries `develop`'s unreleased commits, and `master`'s branch protection requires it.
 
 Dependabot's version updates go to `develop` (`target-branch`), but its security updates open against `master` whatever
 the config says: retarget each with `gh pr edit <number> --base develop`. A fix the last release can't wait for goes to
