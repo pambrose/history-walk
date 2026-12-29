@@ -47,6 +47,10 @@ SCAN_MAX_AGE_DAYS := 7
 CHECK_RUNS_JQ := .check_runs[] | select(.name != "Dependabot") | "\(.status) \(.conclusion) \(.name)", \
 	(select(.conclusion == "success") \
 	| "passed-days-ago \((now - (.completed_at | fromdateiso8601)) / 86400 | floor) \(.name)")
+# GitGuardian's app on GitHub, whose check release-check reads, and the pull requests whose secrets you have looked into
+# and found harmless or replaced, e.g. make release SECRETS_REVIEWED="9 26"
+GITGUARDIAN_APP_ID := 46505
+SECRETS_REVIEWED   ?=
 # VERSION as a regular expression, for finding its sections in CHANGELOG.md and RELEASE_NOTES.md
 VERSION_RE   = $(subst .,\.,$(VERSION))
 # Where make release writes VERSION's section of RELEASE_NOTES.md, the GitHub release's notes
@@ -356,6 +360,36 @@ docker-clean: ## Remove old history-walk images and docker-smoke's leftover volu
 
 ##@ Release
 
+# What release-check asks GitHub about secrets: GitGuardian's results on pull requests merged since the last release.
+# GitGuardian checks a pull request's last commit, never the one a merge makes, so nothing on HEAD tells of a secret. It
+# reports one it finds as neutral, which GitHub's branch protection accepts. The jq prints the number of each pull
+# request without a success, but for those in SECRETS_REVIEWED.
+define MERGED_SECRETS_QUERY
+query($$owner: String!, $$repo: String!, $$tag: String!, $$head: String!, $$endCursor: String) {
+  repository(owner: $$owner, name: $$repo) { ref(qualifiedName: $$tag) { compare(headRef: $$head) {
+    commits(first: 100, after: $$endCursor) {
+      pageInfo { hasNextPage endCursor }
+      nodes { oid associatedPullRequests(first: 10) { nodes { number mergeCommit { oid }
+        commits(last: 1) { nodes { commit {
+          checkSuites(first: 3, filterBy: { appId: $(GITGUARDIAN_APP_ID) }) { nodes {
+            checkRuns(first: 3, filterBy: { checkType: LATEST }) { nodes { conclusion } }
+          } }
+        } } }
+      } } }
+    }
+  } } }
+}
+endef
+define MERGED_SECRETS_JQ
+("$(SECRETS_REVIEWED)" | split(" ")) as $$reviewed
+| (.data.repository.ref.compare // error("GitHub cannot compare them")).commits.nodes[]
+| .oid as $$oid
+| .associatedPullRequests.nodes[] | select(.mergeCommit.oid == $$oid)
+| [.commits.nodes[].commit.checkSuites.nodes[].checkRuns.nodes[].conclusion] as $$results
+| select($$results == [] or any($$results[]; . != "SUCCESS"))
+| "\(.number)" | select(. as $$number | $$reviewed | index($$number) | not)
+endef
+
 # Publishes nothing. It fails unless this checkout is fit to release VERSION, and lists every reason rather than stopping
 # at the first, so one run shows all that is left to do: the local checks first, then those that ask GitHub and Docker
 # Hub. RELEASE_NOTES.md's "## History Walk VERSION" section becomes the GitHub release's notes, so it must be there and
@@ -365,6 +399,8 @@ docker-clean: ## Remove old history-walk images and docker-smoke's leftover volu
 # The check runs named Dependabot are left out: they are Dependabot's own update jobs, which attach to master's commits
 # but are not CI, and fail for reasons the commit does not cause (it cannot update .kotlin-js-store/yarn.lock, which has
 # no package.json beside it; Kotlin writes that at build time).
+release-check: export QUERY = $(MERGED_SECRETS_QUERY)
+release-check: export SECRETS_JQ = $(MERGED_SECRETS_JQ)
 release-check: ## Fail, listing every reason, unless this checkout is fit to release VERSION
 	@problems=0; problem() { echo "  - $$*" >&2; problems=$$((problems + 1)); }; \
 	echo "Checking whether $(VERSION) can be released from $$(git rev-parse --short HEAD)"; \
@@ -387,7 +423,7 @@ release-check: ## Fail, listing every reason, unless this checkout is fit to rel
 	if tags=$$(git ls-remote origin "refs/tags/$(VERSION)" "refs/tags/$(VERSION)^{}"); then \
 		tagged=$$(echo "$$tags" | sort -k2 | tail -1 | cut -f1); \
 		[ -z "$$tagged" ] || [ "$$tagged" = "$$(git rev-parse HEAD)" ] \
-			|| problem "tag $(VERSION) on origin points at another commit"; \
+			|| problem "tag $(VERSION) on origin points at another commit, and no one can move or delete it: bump the version"; \
 	else problem "could not read the tags on origin"; fi; \
 	! gh release view "$(VERSION)" >/dev/null 2>&1 || problem "GitHub already has a release $(VERSION)"; \
 	docker info >/dev/null 2>&1 || problem "Docker is not running: make ci and the push need it"; \
@@ -396,8 +432,6 @@ release-check: ## Fail, listing every reason, unless this checkout is fit to rel
 		runs=$$(echo "$$checks" | grep -v '^passed-days-ago '); \
 		failing=$$(echo "$$runs" | grep -Ev '^completed (success|skipped|neutral) ' | grep . | tr '\n' ';'); \
 		[ -z "$$failing" ] || problem "CI checks have not passed for HEAD: $$failing"; \
-		! echo "$$runs" | grep -q '^completed neutral GitGuardian' \
-			|| problem "GitGuardian found secrets in HEAD (its neutral result): read its check run"; \
 		for c in $(RELEASE_CHECKS); do \
 			echo "$$runs" | cut -d' ' -f3- | grep -qxF "$$c" || problem "CI has not run $$c for HEAD"; \
 		done; \
@@ -408,6 +442,14 @@ release-check: ## Fail, listing every reason, unless this checkout is fit to rel
 					"$(SCAN_MAX_AGE_DAYS) days: gh workflow run security.yml --ref $(RELEASE_BRANCH), then wait for it"; \
 		done; \
 	else problem "could not read HEAD's CI checks from GitHub: is HEAD pushed, and gh signed in?"; fi; \
+	previous="$(PREVIOUS_RELEASE)"; \
+	[ -n "$$previous" ] || previous=$$(gh release view --json tagName --jq .tagName 2>/dev/null); \
+	if secrets=$$(gh api graphql --paginate -F owner='{owner}' -F repo='{repo}' -f tag="refs/tags/$$previous" \
+			-f head="$$(git rev-parse HEAD)" -f query="$$QUERY" --jq "$$SECRETS_JQ" 2>/dev/null); then \
+		secrets=$$(echo $$secrets); \
+		[ -z "$$secrets" ] || problem "GitGuardian did not pass these pull requests merged since $$previous: $$secrets." \
+			"Read its check on each and replace any real secret, then add SECRETS_REVIEWED=\"$$secrets\""; \
+	else problem "could not read GitGuardian's checks of the pull requests merged since the last release"; fi; \
 	if out=$$(docker buildx imagetools inspect $(DOCKER_REPO):$(VERSION) 2>&1); then \
 		problem "$(DOCKER_REPO):$(VERSION) is on Docker Hub: bump the version, or finish its release: make release-github"; \
 	elif ! echo "$$out" | grep -q 'not found'; then \

@@ -5,9 +5,11 @@ name: Base Branch
 # when make release fast-forwards it to a release (AGENTS.md's Branches), or when a hotfix/ branch's pull request merges
 # (the docs site's Releases and updates page, Hotfixes). GitHub offers master as a new pull request's base, so this
 # fails a pull request into master unless its branch is a hotfix/ one, and master's branch protection requires it.
-# Retarget one with `gh pr edit <number> --base develop`. It runs for pull requests into develop too, where it passes, so
-# a retargeted pull request's edited event replaces the failed run with a passing one. The branch names come from the
-# event, so they are read from the environment, never expanded into the script.
+# Retarget one with `gh pr edit <number> --base develop`. A hotfix/ branch cut from develop would take develop's
+# unreleased work into master, so it fails too: it may hold no commit that develop has and master lacks.
+# It runs for pull requests into develop too, where it passes, so a retargeted pull request's edited event replaces the
+# failed run with a passing one. The branch names come from the event, so they are read from the environment, never
+# expanded into the script.
 on:
   pull_request:
     branches: [ develop, master ]
@@ -24,18 +26,36 @@ jobs:
   base-branch:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
     steps:
-      - name: Require a hotfix branch for a pull request into master
+      # For its history alone, origin/develop's and origin/master's included: the script runs nothing it checks out
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.base_ref == 'master'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Require a hotfix branch, cut from master, for a pull request into master
         env:
           BASE_REF: ${{ github.base_ref }}
           HEAD_REF: ${{ github.head_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ "$BASE_REF" != master ]; then
             echo "This pull request goes to $BASE_REF"
-          elif [ "${HEAD_REF#hotfix/}" != "$HEAD_REF" ]; then
-            echo "A hotfix branch may go to master"
-          else
+          elif [ "${HEAD_REF#hotfix/}" = "$HEAD_REF" ]; then
             echo "::error::Pull requests go to develop; master moves only with a release, or a hotfix/ branch." \
               "Retarget this one with: gh pr edit <number> --base develop"
             exit 1
+          else
+            added=$(git rev-list --count "$HEAD_SHA" ^origin/master)
+            own=$(git rev-list --count "$HEAD_SHA" ^origin/master ^origin/develop)
+            if [ "$added" -ne "$own" ]; then
+              echo "::error::This branch carries $((added - own)) of develop's unreleased commits into master." \
+                "Cut it again from master, and cherry-pick the fix:" \
+                "git switch --no-track -c hotfix/<name> origin/master"
+              exit 1
+            fi
+            echo "A hotfix branch cut from master may go to it"
           fi

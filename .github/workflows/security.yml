@@ -119,6 +119,8 @@ jobs:
   # on the developer's machine. make release-check requires it to have passed (RELEASE_CHECKS). A finding is fixed by
   # taking the newer version (make yarn-unlock re-resolves only what changed; moving the lock aside first resolves
   # everything afresh), or, past a dependency's range, by a Yarn resolution in build.gradle.kts.
+  # Trivy names files relative to the directory it scans, and code scanning reads the names from the repository's root,
+  # so it scans the root, less the docs site, whose own lock (website/uv.lock) nothing here ships.
   lock-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -134,7 +136,8 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
-          scan-ref: .kotlin-js-store
+          scan-ref: .
+          skip-dirs: website
           scanners: vuln
           severity: HIGH,CRITICAL
           ignore-unfixed: true
@@ -146,7 +149,8 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
-          scan-ref: .kotlin-js-store
+          scan-ref: .
+          skip-dirs: website
           scanners: vuln
           severity: HIGH,CRITICAL
           limit-severities-for-sarif: true

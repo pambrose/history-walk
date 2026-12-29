@@ -75,7 +75,7 @@ GitHub Actions runs these on every push to `develop` or `master` and every pull 
 | Docker Image | Builds the jar and the image, and runs the smoke test. |
 | Security | Builds the image and scans it with Trivy (Alpine, the Java runtime, and every library in the jar), and scans the client's npm lock (the packages webpacked into the page), each failing on a HIGH or CRITICAL vulnerability that has a fix. It also runs every Monday, on `master`, the last release, since a newly published vulnerability changes nothing in the repository. The findings from both branches and the weekly run, including those with no fix yet, appear under **Security → Code scanning**. |
 | zizmor | Audits the workflow files, when they change. |
-| Base Branch | On pull requests only: fails one into `master` from any branch but a `hotfix/` one (see [Branches](#branches)). |
+| Base Branch | On pull requests only: fails one into `master` from any branch but a `hotfix/` one, or from one that carries `develop`'s unreleased commits (see [Branches](#branches)). |
 | Website | Builds the docs site when `website/`, `llms.txt`, `RELEASE_NOTES.md`, or the `Makefile` changes, on pull requests and pushes to `master`; on `master`, publishes it to GitHub Pages. |
 
 And these on their own:

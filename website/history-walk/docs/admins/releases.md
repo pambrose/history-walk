@@ -30,6 +30,11 @@ Two numbers in `gradle.properties` describe a release:
       [hotfix](#hotfixes) back first.
     - A scan last passed more than 7 days ago. The weekly scan runs on `master`, so a commit on `develop` is scanned
       only when it is pushed. `gh workflow run security.yml --ref develop` scans it again.
+
+    It also names each pull request merged since the last release that GitGuardian did not pass, which is how it reports
+    a secret. Read GitGuardian's check on each. Replace a real secret, since it is public by then; once you have, or if
+    it was only a test's, name the pull requests to go on: `make release SECRETS_REVIEWED="9 26"`.
+
 3. Run `make release`. It runs `release-check` again, then lists every commit since the last release with its pull
    request and who merged it, and asks whether you recognize them all. A commit marked `!` is one you did not merge
    through a pull request: answer no, and read it on GitHub before building anything, since a build runs its code on
@@ -56,7 +61,8 @@ Two numbers in `gradle.properties` describe a release:
 A fix the last release can't wait for goes to `master`, since `develop` holds work that release doesn't have.
 
 1. Branch from `master` with a `hotfix/` name, the only branches the Base Branch check lets into `master`, and open the
-   pull request against it. For a docs fix, that is the whole change: this site is published once it merges.
+   pull request against it. The check also fails a `hotfix/` branch cut from `develop`, which would take its unreleased
+   work along. For a docs fix, that is the whole change: this site is published once it merges.
 
     ```bash
     git fetch origin

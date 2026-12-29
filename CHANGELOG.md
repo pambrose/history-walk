@@ -10,6 +10,16 @@ All notable changes to History Walk are recorded here. The format follows
 
 - CI: `github/codeql-action/upload-sarif` 4.39.7 (was 4.39.6) and `actions/upload-pages-artifact` 5.0.1 (was 5.0.0).
 
+### Fixed
+
+- `make release-check` names the pull requests merged since the last release that GitGuardian did not pass. It used to
+  look for GitGuardian's result on the release commit, which never has one, so a secret went unnoticed. Once you have
+  looked into them, `SECRETS_REVIEWED="<numbers>"` lets the release go on.
+- The Base Branch check fails a `hotfix/` branch cut from `develop`, which would have taken unreleased work into
+  `master`.
+- Code scanning alerts for the client's npm packages name `.kotlin-js-store/yarn.lock`, not a `yarn.lock` that isn't
+  there.
+
 ## [1.5.3] - 2026-12-20
 
 A library update. The server's only change is common-utils, whose JVM code is 6.0.0's, so the walk works as in 1.5.2.
