@@ -74,12 +74,33 @@ one, and `master`'s branch protection requires it.
 
 Dependabot's version updates go to `develop` (`target-branch`), but its security updates open against `master` whatever
 the config says: retarget each with `gh pr edit <number> --base develop`. A fix the last release can't wait for goes to
-`master` from a `hotfix/` branch, released with `make release RELEASE_BRANCH=master` unless it is a docs fix, which is
-published as it merges. Then `master` is merged into a branch of `develop`, whose pull request is merged with a merge
-commit (`gh pr merge --merge`), not a squash, so that `develop` holds everything `master` does and the next release can
-fast-forward it; `make release-check` refuses one that couldn't. Don't open that pull request from `master` itself: it
-is behind `develop`, and updating its branch would merge `develop` into `master`. The steps are in the docs site's
-Releases and updates page (Hotfixes).
+`master` from a `hotfix/` branch cut from `origin/master` (one cut from `develop` would take its unreleased work along),
+released with `make release RELEASE_BRANCH=master` unless it is a docs fix, which is published as it merges. Then
+`master` is merged into a branch of `develop`, whose pull request is merged with a merge commit (`gh pr merge --merge`),
+not a squash, so that `develop` holds everything `master` does and the next release can fast-forward it;
+`make release-check` refuses one that couldn't. Don't open that pull request from `master` itself: it is behind
+`develop`, and updating its branch would merge `develop` into `master`. The steps are in the docs site's Releases and
+updates page (Hotfixes).
+
+**Merging and tags** (GitHub's settings, so nothing in the repository shows them). Merge a pull request only when the
+owner asks, and once every check on it has passed. No approval is needed, and GitHub requires only GitGuardian, `test`,
+`lint`, and `docker-image` (and `base-branch` on `master`), so it would also take one whose image scan, npm lock scan,
+workflow audit, docs build, or Codacy check failed or is still running.
+
+- Read `gh pr checks <number>` first. Each line should say `pass`, except the two jobs a pull request skips,
+  `image-scan-upload` and `deploy`. GitGuardian's has to say `pass`: when it finds a secret it says `skipping` (a
+  neutral result), which GitHub accepts.
+- Then run `gh pr merge <number> --squash --delete-branch`, with `--merge` in place of `--squash` for the one that
+  brings `master` back into `develop`.
+- GitHub refuses a pull request that is behind its base, however green. `gh pr update-branch <number>` brings it up to
+  date, which starts the checks again.
+- Don't rebase the one that brings `master` back into `develop`, which would drop `master`'s commits.
+- Don't add `--admin`, though `gh` suggests it when a merge is refused: it merges a pull request whose checks failed
+  too. Leaving it out is no guard by itself, since the checks don't bind an administrator, so go by `gh pr checks`.
+
+Only an administrator can create a tag, and nobody can move or delete one, so a version tag pushed by mistake uses up
+its number: bump the version. A published release is immutable but for its title and notes, and its version can't be
+used again.
 
 `BranchWorkflowTest` pins the branches each workflow runs on, the Gradle cache saved on both, Dependabot's target, the
 Base Branch script, and the release's fast-forward. It reads a workflow's triggers from an `on:` block with one event to
@@ -460,17 +481,11 @@ one that adds an issue of any severity. Its detekt rules ask for a KDoc comment 
 every one has one, so a new public declaration needs one too, in tests as well. It also flags a Markdown list with no
 blank line before it, emphasis with a space inside its markers, and a catch of `Exception` or `Throwable`. Its findings
 are on the pull request's page there, or from the command line: `codacy pull-request <number>` (add `--diff`), and
-`codacy issues -O` for `master` (Codacy's default branch; it analyzes `develop` only once that is switched on there). A
+`codacy issues -O -b develop` for `develop` (without `-b` it counts `master`, Codacy's default branch). A
 pull request's count of fixed issues runs low (#44 showed 1 and fixed 179), so
-compare `master`'s counts before and after a merge. The issues left on `master` are deliberate or noise: Markdown in
+compare `develop`'s counts before and after a merge. The issues left there are deliberate or noise: Markdown in
 `docs/` and the release notes, repeated strings in tests and slide text, the generic catches that are boundaries
 (`ContentService.answering`, for one), and SQL Server rules applied to the Postgres migrations.
-
-**Merging and releases on GitHub** (repository settings, so nothing here shows them): `develop` and `master` take a pull
-request once its required checks pass; no approval is needed. Merge it only when the owner asks, with
-`gh pr merge <number> --squash` (`--merge` for a merge of `master` into `develop`). Don't add `--admin`, which merges a
-pull request whose checks failed too. Only an administrator can create a tag, and nobody can move or delete one. A
-published release is immutable, and its version can't be used again.
 
 ## Gotchas
 

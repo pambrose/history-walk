@@ -121,11 +121,29 @@ part, and the next release could not fast-forward it.
 
 ## Merging a pull request
 
-GitHub merges a pull request, into either branch, once the required checks pass: `gh pr merge <number> --squash`. It
-doesn't need an approval.
+Merge a pull request, into either branch, once every check on it has passed. It doesn't need an approval.
 
-An administrator can also merge one whose checks failed, with `--admin` or the bypass option on the pull request's page.
-Don't: wait for the checks to pass.
+```bash
+gh pr checks <number>
+gh pr merge <number> --squash --delete-branch
+```
+
+GitHub requires only some of the checks: GitGuardian, `test`, `lint`, and `docker-image`, and `base-branch` on `master`.
+It would also merge one whose image scan, npm lock scan, workflow audit, docs build, or Codacy check failed or is still
+running, so read the list `gh pr checks` prints first:
+
+- Every line should say `pass`, except the two jobs a pull request skips, `image-scan-upload` and `deploy`.
+- GitGuardian's line has to say `pass`. When it finds a secret it says `skipping`, which GitHub accepts. A secret that
+  was pushed is already public, so replace it, whatever becomes of the pull request.
+
+GitHub refuses a pull request that is behind its base, even with every check green, as each one still open is once
+another merges. `gh pr update-branch <number>` brings it up to date; then wait for the checks to run again.
+
+The pull request that brings `master` back into `develop` after a [hotfix](releases.md#hotfixes) is the exception. Merge
+it with `--merge` in place of `--squash`, and don't rebase it: `develop` has to keep `master`'s own commits.
+
+An administrator can also merge one whose checks failed, with `--admin`, which `gh` suggests when a merge is refused, or
+the bypass option on the pull request's page. Don't do that: fix what failed, and merge once the checks pass.
 
 ## Where things are
 
