@@ -92,8 +92,9 @@ workflow audit, docs build, or Codacy check failed or is still running.
   neutral result), which GitHub accepts.
 - Then run `gh pr merge <number> --squash --delete-branch`, with `--merge` in place of `--squash` for the one that
   brings `master` back into `develop`.
-- GitHub refuses a pull request that is behind its base, however green: run `gh pr update-branch <number>`, then wait
-  for the checks to run again. Don't rebase the one that brings `master` back, which would drop `master`'s commits.
+- GitHub refuses a pull request that is behind its base, however green. `gh pr update-branch <number>` brings it up to
+  date, which starts the checks again.
+- Don't rebase the one that brings `master` back into `develop`, which would drop `master`'s commits.
 - Don't add `--admin`, though `gh` suggests it when a merge is refused: it merges a pull request whose checks failed
   too. Leaving it out is no guard by itself, since the checks don't bind an administrator, so go by `gh pr checks`.
 
