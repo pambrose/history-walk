@@ -467,11 +467,10 @@ compare `master`'s counts before and after a merge. The issues left on `master` 
 (`ContentService.answering`, for one), and SQL Server rules applied to the Postgres migrations.
 
 **Merging and releases on GitHub** (repository settings, so nothing here shows them): `develop` and `master` take a pull
-request with its required checks passed and one approving review of its latest push. The owner can't approve their own,
-so they merge it with `gh pr merge <number> --squash --admin` (`--merge` for a merge of `master` into `develop`). That
-skips the required checks as well, so use it only when the owner asks for the merge, and after every check has passed.
-Only an administrator can create, move, or delete a tag, and a published release is immutable: its tag can't be moved
-and its version can't be used again.
+request once its required checks pass; no approval is needed. Merge it only when the owner asks, with
+`gh pr merge <number> --squash` (`--merge` for a merge of `master` into `develop`). Don't add `--admin`, which merges a
+pull request whose checks failed too. Only an administrator can create a tag, and nobody can move or delete one. A
+published release is immutable, and its version can't be used again.
 
 ## Gotchas
 

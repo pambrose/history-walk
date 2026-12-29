@@ -121,11 +121,11 @@ part, and the next release could not fast-forward it.
 
 ## Merging a pull request
 
-GitHub merges a pull request, into either branch, once the required checks pass and someone other than the author of its
-latest push has approved it. A new push cancels an earlier approval.
+GitHub merges a pull request, into either branch, once the required checks pass: `gh pr merge <number> --squash`. It
+doesn't need an approval.
 
-An administrator can merge without a review, their own pull requests included: `gh pr merge <number> --squash --admin`,
-or the bypass option on the pull request's page. That skips the required checks too, so wait for them to pass first.
+An administrator can also merge one whose checks failed, with `--admin` or the bypass option on the pull request's page.
+Don't: wait for the checks to pass.
 
 ## Where things are
 
