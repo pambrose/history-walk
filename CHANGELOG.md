@@ -20,7 +20,8 @@ All notable changes to History Walk are recorded here. The format follows
 - `make release-github` refuses a version whose tag is already on another commit. GitHub would have released that commit
   rather than the one the image was built from.
 - `make release-check`, `make release-github`, and `make release-promote` say when they can't read GitHub, where they
-  took it for a version with no release or no tag.
+  took it for a version with no release or no tag. `make release-github` also shows why it can't read the image on
+  Docker Hub, where it took it for one that isn't there.
 - The Base Branch check fails a `hotfix/` branch cut from `develop`, which would have taken unreleased work into
   `master`.
 - Code scanning alerts for the client's npm packages name `.kotlin-js-store/yarn.lock`, not a `yarn.lock` that isn't

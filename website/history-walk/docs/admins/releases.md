@@ -23,9 +23,10 @@ Two numbers in `gradle.properties` describe a release:
    green.
 2. On an up-to-date `develop`, run `make release-check`. It publishes nothing; it lists every reason the checkout
    can't be released yet: a dirty tree, another branch, a commit not on GitHub, a missing changelog or release-notes
-   section, a tag or GitHub release that already exists, CI that hasn't passed for the commit (the Tests, Lint, Docker
-   Image, and Security workflows must all have run, the Security workflow's scans of the image and of the client's npm
-   lock included), Docker not running, or the version already on Docker Hub. Two more come of the two branches:
+   section, the version's tag on another commit, a GitHub release that already exists, CI that hasn't passed for the
+   commit (the Tests, Lint, Docker Image, and Security workflows must all have run, the Security workflow's scans of the
+   image and of the client's npm lock included), Docker not running, or the version already on Docker Hub. Two more come
+   of the two branches:
     - `master` has a commit `develop` lacks, so it can't fast-forward to the release: merge the
       [hotfix](#hotfixes) back first.
     - A scan last passed more than 7 days ago. The weekly scan runs on `master`, so a commit on `develop` is scanned

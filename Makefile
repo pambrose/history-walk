@@ -51,9 +51,21 @@ CHECK_RUNS_JQ := .check_runs[] | select(.name != "Dependabot") | "\(.status) \(.
 # and found harmless or replaced, e.g. make release SECRETS_REVIEWED="9 26"
 GITGUARDIAN_APP_ID := 46505
 SECRETS_REVIEWED   ?=
-# What gh release view says of a version with no release. After any other failure (gh signed out, no network), whether
-# there is one isn't known.
-NO_RELEASE := release not found
+# Reads the commit that origin's tag VERSION is on into $$tagged, empty when there is no tag, and fails when origin
+# can't be read. An annotated tag's commit is on its ^{} line, which sorts last.
+READ_TAG = tags=$$(git ls-remote origin "refs/tags/$(VERSION)" "refs/tags/$(VERSION)^{}") \
+	&& tagged=$$(echo "$$tags" | sort -k2 | tail -1 | cut -f1)
+# Calls the recipe's own problem() for each reason VERSION can't be released from the commit $(1): its tag is on another
+# commit, which GitHub would then release whatever --target says, or it has a release already. It asks for the list of
+# releases, since gh release view gives a repository it can't see the same answer as a version with no release.
+CHECK_UNRELEASED = if $(READ_TAG); then \
+		[ -z "$$tagged" ] || [ "$$tagged" = "$(1)" ] || problem "tag $(VERSION) on origin points at $$tagged, not" \
+			"$(1), and no one can move or delete it: bump the version"; \
+	else problem "could not read the tags on origin"; fi; \
+	if released=$$(gh release list --limit 1000 --json tagName \
+			--jq '.[] | select(.tagName == "$(VERSION)") | .tagName'); then \
+		[ -z "$$released" ] || problem "GitHub already has a release $(VERSION)"; \
+	else problem "could not ask GitHub for release $(VERSION)"; fi
 # VERSION as a regular expression, for finding its sections in CHANGELOG.md and RELEASE_NOTES.md
 VERSION_RE   = $(subst .,\.,$(VERSION))
 # Where make release writes VERSION's section of RELEASE_NOTES.md, the GitHub release's notes
@@ -423,15 +435,7 @@ release-check: ## Fail, listing every reason, unless this checkout is fit to rel
 	if [ -z "$$notes" ]; then problem "RELEASE_NOTES.md has no \"## History Walk $(VERSION)\" section"; \
 	else echo "$$notes" | grep -q '\*\*Full Changelog\*\*' \
 		|| problem "RELEASE_NOTES.md's $(VERSION) section has no **Full Changelog** link"; fi; \
-	if tags=$$(git ls-remote origin "refs/tags/$(VERSION)" "refs/tags/$(VERSION)^{}"); then \
-		tagged=$$(echo "$$tags" | sort -k2 | tail -1 | cut -f1); \
-		[ -z "$$tagged" ] || [ "$$tagged" = "$$(git rev-parse HEAD)" ] \
-			|| problem "tag $(VERSION) on origin points at another commit, and no one can move or delete it: bump the version"; \
-	else problem "could not read the tags on origin"; fi; \
-	if out=$$(gh release view "$(VERSION)" 2>&1); then problem "GitHub already has a release $(VERSION)"; \
-	elif ! echo "$$out" | grep -q '$(NO_RELEASE)'; then \
-		problem "could not ask GitHub for release $(VERSION): $$(echo "$$out" | head -1)"; \
-	fi; \
+	$(call CHECK_UNRELEASED,$$(git rev-parse HEAD)); \
 	docker info >/dev/null 2>&1 || problem "Docker is not running: make ci and the push need it"; \
 	if checks=$$(gh api "repos/{owner}/{repo}/commits/$$(git rev-parse HEAD)/check-runs" --paginate \
 			--jq '$(CHECK_RUNS_JQ)' 2>/dev/null); then \
@@ -555,28 +559,20 @@ release: ## Check, run every CI gate, push VERSION's image, create its GitHub re
 
 # Creates VERSION's GitHub release, following the house rules: tag VERSION at RELEASE_SHA (HEAD, unless make release
 # passes the commit it started from), title vVERSION, and RELEASE_NOTES.md's section for VERSION as its notes. make
-# release runs it last; run it alone to finish a release that stopped after pushing its image. It first checks that
-# Docker Hub's DOCKER_REPO:VERSION was built from RELEASE_SHA (the image's org.opencontainers.image.revision label), so
-# the tag lands on the commit the image holds, and that no tag VERSION is on another commit: GitHub would release that
-# one, whatever --target says, and a published release can't be taken back. It ends with release-promote.
+# release runs it last; run it alone to finish a release that stopped after pushing its image. A published release can't
+# be taken back, so it first checks that VERSION can still be released from RELEASE_SHA (CHECK_UNRELEASED), and that
+# Docker Hub's DOCKER_REPO:VERSION was built from it (the image's org.opencontainers.image.revision label), so the tag
+# lands on the commit the image holds. It ends with release-promote.
 release-github: RELEASE_SHA ?= $(shell git rev-parse HEAD 2>/dev/null)
 release-github: ## Create VERSION's GitHub release, e.g. to finish a make release that stopped after pushing the image
-	@if out=$$(gh release view "$(VERSION)" 2>&1); then \
-		echo "release-github: GitHub already has a release $(VERSION)" >&2; exit 1; \
-	elif ! echo "$$out" | grep -q '$(NO_RELEASE)'; then \
-		echo "release-github: could not ask GitHub for release $(VERSION): $$(echo "$$out" | head -1)" >&2; exit 1; \
-	fi
+	@problem() { echo "release-github: $$*" >&2; exit 1; }; \
+	$(call CHECK_UNRELEASED,$(RELEASE_SHA))
 	@built=$$(docker buildx imagetools inspect $(DOCKER_REPO):$(VERSION) \
-		--format '{{ index (index .Image "linux/amd64").Config.Labels "org.opencontainers.image.revision" }}' 2>/dev/null); \
-	[ -n "$$built" ] || { echo "release-github: $(DOCKER_REPO):$(VERSION) is not on Docker Hub, or says no revision:" \
-		"run make release" >&2; exit 1; }; \
-	[ "$$built" = "$(RELEASE_SHA)" ] || { echo "release-github: $(DOCKER_REPO):$(VERSION) was built from $$built, not" \
-		"$(RELEASE_SHA)" >&2; exit 1; }
-	@tags=$$(git ls-remote origin "refs/tags/$(VERSION)" "refs/tags/$(VERSION)^{}") \
-		|| { echo "release-github: could not read the tags on origin" >&2; exit 1; }; \
-	tagged=$$(echo "$$tags" | sort -k2 | tail -1 | cut -f1); \
-	[ -z "$$tagged" ] || [ "$$tagged" = "$(RELEASE_SHA)" ] || { echo "release-github: tag $(VERSION) on origin points" \
-		"at $$tagged, not $(RELEASE_SHA), and no one can move or delete it: bump the version" >&2; exit 1; }
+		--format '{{ index (index .Image "linux/amd64").Config.Labels "org.opencontainers.image.revision" }}') \
+		|| { echo "release-github: could not read $(DOCKER_REPO):$(VERSION) on Docker Hub: if it isn't there, run make" \
+			"release" >&2; exit 1; }; \
+	[ "$$built" = "$(RELEASE_SHA)" ] || { echo "release-github: $(DOCKER_REPO):$(VERSION) was built from" \
+		"$${built:-an unnamed commit}, not $(RELEASE_SHA)" >&2; exit 1; }
 	@mkdir -p $(dir $(RELEASE_NOTES_FILE))
 	@awk '/^## History Walk $(VERSION_RE)( |$$)/ { f = 1; next } /^## / { f = 0 } f' RELEASE_NOTES.md \
 		> $(RELEASE_NOTES_FILE)
@@ -595,10 +591,8 @@ release-github: ## Create VERSION's GitHub release, e.g. to finish a make releas
 # not overwritten; master's branch protection lets only an administrator push to it. A hotfix, released from master, has
 # nothing to push. What stays by hand is printed at the end.
 release-promote: ## Fast-forward master to VERSION's release, e.g. to finish a make release that stopped just before it
-	@tags=$$(git ls-remote origin "refs/tags/$(VERSION)" "refs/tags/$(VERSION)^{}") \
-		|| { echo "release-promote: could not read the tags on origin: once that is fixed, finish with make" \
-			"release-promote" >&2; exit 1; }; \
-	tagged=$$(echo "$$tags" | sort -k2 | tail -1 | cut -f1); \
+	@$(READ_TAG) || { echo "release-promote: could not read the tags on origin: once that is fixed, finish with make" \
+		"release-promote" >&2; exit 1; }; \
 	[ -n "$$tagged" ] || { echo "release-promote: origin has no tag $(VERSION): run make release" >&2; exit 1; }; \
 	git fetch -q origin $(sort $(RELEASE_BRANCH) $(RELEASED_BRANCH)) || exit 1; \
 	if git merge-base --is-ancestor "$$tagged" origin/$(RELEASED_BRANCH) 2>/dev/null; then \
