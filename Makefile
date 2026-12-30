@@ -98,7 +98,7 @@ ZENSICAL     := $(abspath website/.venv/bin/zensical)
 .DEFAULT_GOAL := help
 
 .PHONY: help db-start reset-jermain reset-moses db-stop server client build clean \
-		tests js-tests all-tests coverage lint format zizmor ci depends yarn-unlock \
+		tests js-tests all-tests coverage lint format zizmor advisories ci depends yarn-unlock \
 		docker-build docker-scan docker-push _docker-push docker-run docker-smoke docker-clean \
 		release-check release-commits release _confirm-commits _confirm-release release-github release-promote \
 		log log-jermain log-moses _follow-log \
@@ -216,6 +216,13 @@ zizmor: ## Audit the GitHub Actions workflows and dependabot.yml with zizmor, as
 	@GH_TOKEN="$${GH_TOKEN:-$$(gh auth token 2>/dev/null)}"; \
 	if [ -n "$$GH_TOKEN" ]; then export GH_TOKEN; else unset GH_TOKEN; fi; \
 	zizmor .
+
+# The libraries in the fat jar, against GitHub's advisory database and the security advisories each library's own
+# project has published, which the database, and so Dependabot and Trivy, can lack. It fails when one applies. The
+# com.pambrose.advisories Gradle plugin does the work, through gh, which has to be logged in (or GH_TOKEN set). It
+# leaves out the client's npm packages, which security.yml's lock-scan covers.
+advisories: ## Check the shipped libraries against their projects' security advisories
+	$(GRADLE) advisories
 
 # Every gate CI runs but the Trivy scans (security.yml's image-scan and lock-scan, which need Trivy), in one command, so
 # this is the check before merging: lint, the zizmor audit, the docs site's strict build, the JVM tests with coverage
@@ -542,8 +549,9 @@ _confirm-release:
 	case "$$answer" in [yY]|[yY][eE][sS]) ;; *) echo "Nothing published."; exit 1 ;; esac
 
 # Each step runs only if the one before it passed, so nothing is built until the checkout passes release-check and you
-# have said you recognize its commits, and nothing is published until it passes every CI gate (make ci, after a clean
-# build) and the second prompt. The image goes first, built from the jar make ci built and
+# have said you recognize its commits, and nothing is published until no security advisory covers a library it ships
+# (make advisories, which runs the build's scripts, so not before you answer) and it passes every CI gate (make ci,
+# after a clean build) and the second prompt. The image goes first, built from the jar make ci built and
 # smoke-tested: if its push fails, no release or tag is created. If the GitHub release then fails (gh signed out, the
 # network), the image is on Docker Hub, which a second make release refuses; make release-github finishes it. That ends
 # by fast-forwarding master to the release; if only that fails, make release-promote finishes it.
@@ -551,6 +559,7 @@ release: RELEASE_SHA := $(shell git rev-parse HEAD 2>/dev/null)
 release: ## Check, run every CI gate, push VERSION's image, create its GitHub release, and move master to it (asks twice)
 	$(MAKE) release-check
 	@$(MAKE) --no-print-directory _confirm-commits RELEASE_SHA=$(RELEASE_SHA)
+	$(MAKE) advisories
 	$(MAKE) clean
 	$(MAKE) ci
 	@$(MAKE) --no-print-directory _confirm-release RELEASE_SHA=$(RELEASE_SHA)

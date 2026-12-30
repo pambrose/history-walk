@@ -178,8 +178,8 @@ Pull requests go to `develop`; `master` holds the last release, and moves only w
 ```bash
 make release-check   # lists every reason this checkout can't be released yet; publishes nothing
 make release-commits # lists the commits since the last release and who merged them; builds nothing
-make release         # asks about those commits, runs make ci, asks again, pushes the image, creates the GitHub release,
-                     # fast-forwards master to it
+make release         # asks about those commits, runs make advisories and make ci, asks again, pushes the image, creates
+                     # the GitHub release, fast-forwards master to it
 ```
 
 The GitHub release is tagged with the version (`X.Y.Z`), titled with a `v` (`vX.Y.Z`), and takes its notes from the

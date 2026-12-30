@@ -34,6 +34,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotest)
     alias(libs.plugins.kiluaRpc)
+    alias(libs.plugins.pambrose.advisories)
 }
 
 repositories {
