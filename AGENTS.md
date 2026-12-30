@@ -26,6 +26,7 @@ make coverage           # the tests plus Kover reports of the JVM code (build/re
 ./gradlew jvmTest --tests 'com.pambrose.historywalk.auth.AuthRoutesTest'   # one JVM spec (a client run is always whole)
 make lint               # kotlinter (./gradlew lintKotlin); make format fixes what it can
 make zizmor             # audit .github (workflows, dependabot.yml) as the zizmor workflow does
+make advisories         # check the jar's libraries against GitHub's and their projects' security advisories (needs gh)
 make ci                 # every CI gate but the Trivy scans: lint, zizmor, website-build, JVM and client tests, docker-build,
                         # docker-smoke
 make build              # clean + fat jar at build/libs/history-walk.jar (server + bundled JS client; no version)
@@ -45,8 +46,8 @@ make log                # the last LOG_LINES (100) lines of each walk's Railway 
 make log-jermain        # follow one walk's Railway log like tail -f (make log-moses for the other); Ctrl-C stops
 make release-check     # list every reason this checkout can't be released as VERSION (publishes nothing)
 make release-commits   # list the commits since the last release and who merged them, marking any you didn't merge
-make release           # release-check, ask about release-commits' list, clean + ci, ask, push the image make ci tested,
-                       # then make release-github
+make release           # release-check, ask about release-commits' list, advisories, clean + ci, ask, push the image
+                       # make ci tested, then make release-github
 make release-github    # create VERSION's GitHub release (tag X, title vX), checking the image's revision, then make
                        # release-promote; finishes a make release that stopped after the push
 make release-promote   # fast-forward master to VERSION's release tag, without force; finishes one that stopped there
@@ -460,6 +461,12 @@ before re-locking; `zizmor.yml` audits
 `.github` changes; `lint.yml` runs `make lint`; `dependency-graph.yml` submits `jvmRuntimeClasspath` so Dependabot sees
 the JVM libraries, in two jobs so that Gradle never runs with a write token (`generate` runs it read-only, `submit` has
 `contents: write` and runs no repository code);
+`advisories.yml` runs `make advisories` every Monday on `master`: the `com.pambrose.advisories` Gradle plugin checks the
+jar's libraries against GitHub's advisory database and the advisories each library's own project published, which the
+database, and so Dependabot and Trivy, can lack (no pull request runs it, since a new advisory would fail them all; in
+`build.gradle.kts`, `advisories { ignore("GHSA-…", "reason") }` leaves out one that doesn't apply, and
+`repository("group:name", "owner/repository")` names the project of a library the plugin doesn't know, which otherwise
+fails the check);
 `cleanup-runs.yml` deletes runs older than 30 days every Monday, keeping each workflow's most recent
 run (uploaded reports expire after 30 days, `retention-days`), and every Trivy database in the Actions cache but
 the newest of `develop` and of `master` (each about a gigabyte, one per day scanned); `website.yml` builds the docs site with

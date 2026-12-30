@@ -59,6 +59,7 @@ The dev server forwards `/auth`, the API, `/static`, and the teacher pages to th
 | `./gradlew jvmTest --tests 'com.pambrose.historywalk.AdminTest'` | One server spec. The page's tests always run whole. |
 | `make coverage` | The tests, then Kover's coverage reports (`build/reports/kover/html/index.html`), and the coverage floor. |
 | `make lint` / `make format` | Checks, or fixes, the Kotlin style. |
+| `make advisories` | Checks the server's libraries against GitHub's advisory database and the security advisories each library's own project has published, which the database can lack. Needs `gh`, logged in. |
 | `make ci` | Every CI gate but the Trivy scans of the image and the npm lock: lint, the workflow audit, the docs site's strict build, all tests, the Docker build, and the image's smoke test. Needs Docker, Chrome, zizmor, and uv. |
 
 The JVM line coverage must stay at or above the floor in `build.gradle.kts` (90%); CI fails under it. Raise the floor
@@ -83,6 +84,7 @@ And these on their own:
 | Workflow | Does |
 |---|---|
 | Dependency Graph | On each push to `master`, reports the Java libraries to GitHub, so Dependabot can raise security alerts for them. |
+| Advisories | Every Monday, runs `make advisories` on `master`, the last release, and fails when a security advisory covers one of its libraries. No pull request runs it, since a new advisory would fail them all. |
 | Clean Up Workflow Runs | Every Monday, deletes the runs, and their logs, that are more than 30 days old, keeping each workflow's most recent run whatever its age, and every Trivy database saved in the Actions cache but the newest of `develop` and of `master` (about 1 GB each). **Run workflow** with *dry run* lists what it would delete. |
 
 The Tests and Lint runs upload their reports as artifacts (test results, coverage, and lint reports), which you can

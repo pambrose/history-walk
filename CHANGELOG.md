@@ -6,6 +6,13 @@ All notable changes to History Walk are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `make advisories` checks the server's libraries against GitHub's advisory database and the security advisories in each
+  library's own GitHub repository, which the database can lack. It runs the `com.pambrose.advisories` 1.3.0 Gradle
+  plugin. `make release` runs it once you have recognized the commits, and a new Advisories workflow every Monday on
+  `master`, so an advisory published since the last release shows up before the next one.
+
 ### Changed
 
 - GitHub settings: a pull request no longer needs an approving review, and nobody, administrators included, can move or
