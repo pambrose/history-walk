@@ -464,7 +464,7 @@ the JVM libraries, in two jobs so that Gradle never runs with a write token (`ge
 `advisories.yml` runs `make advisories` every Monday on `master`: the `com.pambrose.advisories` Gradle plugin checks the
 jar's libraries against GitHub's advisory database and the advisories each library's own project published, which the
 database, and so Dependabot and Trivy, can lack (no pull request runs it, since a new advisory would fail them all; in
-`build.gradle.kts`, `advisories { ignore("GHSA-…", "reason") }` leaves out one that doesn't apply, and
+`build.gradle.kts`, `advisories { ignore("<advisory ID>", "reason") }` leaves out one that doesn't apply, and
 `repository("group:name", "owner/repository")` names the project of a library the plugin doesn't know, which otherwise
 fails the check);
 `cleanup-runs.yml` deletes runs older than 30 days every Monday, keeping each workflow's most recent
