@@ -17,6 +17,9 @@ All notable changes to History Walk are recorded here. The format follows
 
 - GitHub settings: a pull request no longer needs an approving review, and nobody, administrators included, can move or
   delete a tag. On `develop` the required checks now hold for administrators too, and GitHub deletes a merged branch.
+- common-utils 6.2.0 (was 6.1.0). The only code it changes in the modules the server uses is a servlet route the server
+  doesn't call, and it brings no other library at a new version.
+- The docs site builds with Zensical 0.1.8 (was 0.1.7) and PyMdown Extensions 14.1 (was 14.0).
 - CI: `github/codeql-action/upload-sarif` 4.39.7 (was 4.39.6) and `actions/upload-pages-artifact` 5.0.1 (was 5.0.0).
 
 ### Fixed
