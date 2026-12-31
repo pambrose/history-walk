@@ -25,12 +25,16 @@ Two numbers in `gradle.properties` describe a release:
    can't be released yet: a dirty tree, another branch, a commit not on GitHub, a missing changelog or release-notes
    section, the version's tag on another commit, a GitHub release that already exists, CI that hasn't passed for the
    commit (the Tests, Lint, Docker Image, and Security workflows must all have run, the Security workflow's scans of the
-   image and of the client's npm lock included), Docker not running, or the version already on Docker Hub. Two more come
-   of the two branches:
+   image and of the client's npm lock included), Docker not running or not able to build for both amd64 and arm64, or
+   the version already on Docker Hub. Two more come of the two branches:
     - `master` has a commit `develop` lacks, so it can't fast-forward to the release: merge the
       [hotfix](#hotfixes) back first.
     - A scan last passed more than 7 days ago. The weekly scan runs on `master`, so a commit on `develop` is scanned
       only when it is pushed. `gh workflow run security.yml --ref develop` scans it again.
+
+    If it says Docker could not run a build step, with an `exec format error`, Docker has lost the emulator it runs the
+    other processor's programs with. Restart Docker Desktop, which stops the containers it is running, or select a
+    builder with an emulator of its own (`docker buildx create --use`), which the push then uses. Then check again.
 
     It also names each pull request merged since the last release that GitGuardian did not pass, which is how it reports
     a secret. Read GitGuardian's check on each. Replace a real secret, since it is public by then; once you have, or if

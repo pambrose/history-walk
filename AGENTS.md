@@ -395,7 +395,8 @@ Kotest `StringSpec` on both targets. A spec in `src/commonTest` (`ReasonRuleTest
 - `ReleaseTargetsTest` (no database) runs the Makefile's `release-check`, `release-github`, and `release-promote` in a
   scratch repository, with stand-ins for `gh` and `docker` first on its path, so it publishes nothing. It checks that
   they refuse a version whose tag is on another commit, and tell a GitHub, an origin, or a Docker Hub they can't read
-  from a missing release, tag, or image.
+  from a missing release, tag, or image, and that `release-check` refuses a Docker that can't build for each of
+  `DOCKER_PLATFORMS` (it has lost its amd64 emulator before, which only the push, the last step, would meet).
 - `SlideContentTest` walks both real decks from the root and fails on a path name that does not find its slide, a
   slide shared between two parents, a go-back past the root, a missing image, an image whose `alt` is empty or `Pic`,
   or a success slide whose title differs from the deck's (the summary page counts successes by that title).

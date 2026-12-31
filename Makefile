@@ -418,6 +418,9 @@ endef
 # end with the **Full Changelog** link. A tag on Docker Hub can be pushed over, so a VERSION already there is refused.
 # The release must be one master can fast-forward to (release-promote), so origin/master must be an ancestor of HEAD:
 # after a hotfix, merge master into develop first.
+# The push builds the image for each of DOCKER_PLATFORMS, and Docker emulates those that aren't this machine's. It can
+# lose its emulator while it runs, and still list the platform, so a step of each is run here, on the Dockerfile's base
+# image: the push comes last, after the clean build and every test, which use this machine's platform alone.
 # The check runs named Dependabot are left out: they are Dependabot's own update jobs, which attach to master's commits
 # but are not CI, and fail for reasons the commit does not cause (it cannot update .kotlin-js-store/yarn.lock, which has
 # no package.json beside it; Kotlin writes that at build time).
@@ -443,7 +446,15 @@ release-check: ## Fail, listing every reason, unless this checkout is fit to rel
 	else echo "$$notes" | grep -q '\*\*Full Changelog\*\*' \
 		|| problem "RELEASE_NOTES.md's $(VERSION) section has no **Full Changelog** link"; fi; \
 	$(call CHECK_UNRELEASED,$$(git rev-parse HEAD)); \
-	docker info >/dev/null 2>&1 || problem "Docker is not running: make ci and the push need it"; \
+	if docker info >/dev/null 2>&1; then \
+		for platform in $$(echo "$(DOCKER_PLATFORMS)" | tr ',' ' '); do \
+			out=$$({ grep -m1 '^FROM ' Dockerfile; echo 'RUN true'; } | docker buildx build --no-cache \
+				--platform "$$platform" --output type=cacheonly - 2>&1) \
+				|| problem "Docker could not run a build step for $$platform, which the push needs:" \
+					"$$(echo "$$out" | grep -E 'exec format error|^ERROR' | head -1). An exec format error means Docker has" \
+					"lost its emulator: restart Docker Desktop"; \
+		done; \
+	else problem "Docker is not running: make ci and the push need it"; fi; \
 	if checks=$$(gh api "repos/{owner}/{repo}/commits/$$(git rev-parse HEAD)/check-runs" --paginate \
 			--jq '$(CHECK_RUNS_JQ)' 2>/dev/null); then \
 		runs=$$(echo "$$checks" | grep -v '^passed-days-ago '); \
