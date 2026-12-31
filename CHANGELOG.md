@@ -17,6 +17,7 @@ All notable changes to History Walk are recorded here. The format follows
 
 - GitHub settings: a pull request no longer needs an approving review, and nobody, administrators included, can move or
   delete a tag. On `develop` the required checks now hold for administrators too, and GitHub deletes a merged branch.
+  A vulnerability can be reported privately, from the repository's Security tab.
 - common-utils 6.2.0 (was 6.1.0). The only code it changes in the modules the server uses is a servlet route the server
   doesn't call, and it brings no other library at a new version.
 - The docs site builds with Zensical 0.1.8 (was 0.1.7) and PyMdown Extensions 14.1 (was 14.0).
@@ -36,6 +37,12 @@ All notable changes to History Walk are recorded here. The format follows
   `master`.
 - Code scanning alerts for the client's npm packages name `.kotlin-js-store/yarn.lock`, not a `yarn.lock` that isn't
   there.
+
+### Security
+
+- The client's npm lock takes the fixes for December's advisories: `ws` 8.23.4 (was 8.23.1), which fixes four HIGH ones,
+  `minimatch` 11.0.31 (was 11.0.10), and `glob` 15.0.20 (was 14.0.8) under mocha, since `glob` 14 has two that are fixed
+  only in 15. All of them belong to the build and the client specs; none is in the bundle the page loads.
 
 ## [1.5.3] - 2026-12-20
 
