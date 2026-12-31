@@ -1,5 +1,47 @@
 # Release notes
 
+## History Walk 1.5.4 — 2026-12-31
+
+A maintenance release: a library update, security fixes for the tools that build and test the app, and a release process
+that catches more. Nothing changes in the walk itself.
+
+### For teachers
+
+- **Nothing changes for you or your students.** The walk, the class pages, and the admin page work as in 1.5.3.
+
+### For administrators
+
+- **There is no need to hurry to deploy it.** The page is 1.5.3's, and the server's only change is common-utils 6.2.0,
+  which changes no code the server runs. When you do, `make railway-redeploy` deploys both walks from the new image and
+  waits until each reports 1.5.4.
+- **No new settings and no database changes**, and the page's interface with the server is unchanged, so open pages
+  aren't asked to reload.
+- **Coming from 1.3.3 or earlier?** Read 1.4.0's notes first: a page left open from 1.3.3 can't reach the new server
+  and must be reloaded by hand, so deploy outside class time. From 1.2.1 or earlier, the *Before you deploy* steps in
+  1.3.0's notes apply too.
+
+### For contributors
+
+- **Every change to `develop` is a pull request**, an administrator's included. A pull request no longer needs an
+  approving review, but merge it only once every check has passed: GitHub requires just some of them. The
+  [Development](https://pambrose.github.io/history-walk/admins/development/#merging-a-pull-request) page has the rules.
+- **A version tag is permanent.** Nobody, administrators included, can move or delete one, so a tag pushed by mistake
+  uses up its number.
+- **`make advisories`** checks the server's libraries against GitHub's advisory database and the advisories each
+  library's own project has published. `make release` runs it before it builds, and a new workflow runs it every Monday.
+- **`make release-check` reports a secret GitGuardian found** in a pull request merged since the last release. It also
+  refuses a version whose tag is on another commit, and says when it can't read GitHub rather than guessing.
+- **Cut a `hotfix/` branch from `master`.** The Base Branch check now fails one cut from `develop`, which would take
+  unreleased work into `master`.
+- **A vulnerability can be reported privately**, from the repository's
+  [Security tab](https://github.com/pambrose/history-walk/security).
+- The client's npm lock has `ws` 8.23.4, `minimatch` 11.0.31, and `glob` 15.0.20, which fix advisories published in
+  December, four of them HIGH. Only the build and the tests use them; none is in the page.
+- common-utils is 6.2.0. The docs site builds with Zensical 0.1.8 and PyMdown Extensions 14.1, and CI uses
+  `github/codeql-action` 4.39.7 and `actions/upload-pages-artifact` 5.0.1.
+
+**Full Changelog**: <https://github.com/pambrose/history-walk/compare/1.5.3...1.5.4>
+
 ## History Walk 1.5.3 — 2026-12-20
 
 A maintenance release: one library update. Nothing changes in the walk itself.

@@ -6,6 +6,12 @@ All notable changes to History Walk are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.5.4] - 2026-12-31
+
+A maintenance release: a library update, fixes for new advisories on the build's npm packages, and a release process
+that catches more. The page is 1.5.3's, and the server's only change is common-utils. No new settings and no database
+changes; `apiVersion` stays 1.1.0.
+
 ### Added
 
 - `make advisories` checks the server's libraries against GitHub's advisory database and the security advisories in each
@@ -681,7 +687,8 @@ the original classroom app; [History](#history) at the end tells the story in or
   CI (#5, #7); five waves of fixes from a code review of 24 issues (#9–#12, #14); the admin page's student view
   (#13); `make docker-push` and version 1.1.0 (#16); and the documentation site (#17).
 
-[Unreleased]: https://github.com/pambrose/history-walk/compare/1.5.3...develop
+[Unreleased]: https://github.com/pambrose/history-walk/compare/1.5.4...develop
+[1.5.4]: https://github.com/pambrose/history-walk/compare/1.5.3...1.5.4
 [1.5.3]: https://github.com/pambrose/history-walk/compare/1.5.2...1.5.3
 [1.5.2]: https://github.com/pambrose/history-walk/compare/1.5.1...1.5.2
 [1.5.1]: https://github.com/pambrose/history-walk/compare/1.5.0...1.5.1
