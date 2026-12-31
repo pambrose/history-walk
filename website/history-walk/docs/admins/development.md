@@ -156,6 +156,12 @@ to it, so an administrator can merge a hotfix whose checks failed, with `--admin
 refused, or the bypass option on the pull request's page. Don't do that: fix what failed, and merge once the checks
 pass.
 
+## Reporting a vulnerability
+
+Report it privately, with **Report a vulnerability** on the repository's
+[Security tab](https://github.com/pambrose/history-walk/security). An issue or a pull request is public from the moment
+it is opened.
+
 ## Where things are
 
 | Path | Holds |
