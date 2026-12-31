@@ -261,12 +261,14 @@ plugins.withType<YarnPlugin> {
         // for: diff 7 (GHSA-73rr-hh4g-fpgx, low) and glob 10 (GHSA-3g3m-2fjr-6pw4, medium) under mocha, and minimatch 9
         // (GHSA-g3hv-75wg-m249, medium) under mocha and karma-webpack. The paths keep Karma's own glob 7 and minimatch 3,
         // which no advisory covers, as they are; they start with **/ because Kotlin installs through Yarn workspaces, so
-        // mocha sits under a workspace package, not at the root. glob 14 brings minimatch 11 itself. Drop each once its
-        // parent asks for it.
+        // mocha sits under a workspace package, not at the root. glob brings minimatch 11 itself. Drop each once its
+        // parent asks for it. glob is 15 rather than 14, and both ranges start where they do, for the advisories of
+        // December 2026: glob 14 has two that are fixed only in 15 (GHSA-ph72-6qx5-m2gq, medium, in 15.0.5, and
+        // GHSA-w4g8-mp59-hhc3, low, in 15.0.14), and minimatch 11.0.25 is the first with none.
         resolution("**/mocha/diff", "^8.0.3")
-        resolution("**/mocha/glob", "^14.0.2")
-        resolution("**/mocha/minimatch", "^11.0.1")
-        resolution("**/karma-webpack/minimatch", "^11.0.1")
+        resolution("**/mocha/glob", "^15.0.14")
+        resolution("**/mocha/minimatch", "^11.0.25")
+        resolution("**/karma-webpack/minimatch", "^11.0.25")
     }
 }
 
