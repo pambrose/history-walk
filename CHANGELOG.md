@@ -6,6 +6,14 @@ All notable changes to History Walk are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `make release-check` runs a build step for each platform the image is pushed for, and refuses a Docker that can't.
+  Docker had lost its amd64 emulator when 1.5.4 was released, and `make release` met that only at the push, after the
+  clean build and every test.
+- Three make targets have shorter names: `make deploy` (was `railway-redeploy`), `make restart` (was `railway-restart`),
+  and `make served-versions` (was `railway-versions`).
+
 ## [1.5.4] - 2026-12-31
 
 A maintenance release: a library update, fixes for new advisories on the build's npm packages, and a release process

@@ -39,9 +39,9 @@ make docker-clean       # remove every history-walk image but VERSION's and late
                         # behind (DRY_RUN=true lists them); the local database's container and data, and other
                         # projects', stay
 make yarn-unlock        # rewrite the committed Kotlin/JS yarn lock after an npm dependency change (commit the result)
-make railway-restart    # restart the Jermain and Moses services on Railway (railway CLI), then wait for /version to change
-make railway-redeploy   # redeploy both from the newest Docker Hub image (after a release), then wait for its version
-make railway-versions   # make served-version for each walk: the client bundle version it serves, beside VERSION
+make restart            # restart the Jermain and Moses services on Railway (railway CLI), then wait for /version to change
+make deploy             # redeploy both from the newest Docker Hub image (after a release), then wait for its version
+make served-versions    # make served-version for each walk: the client bundle version it serves, beside VERSION
 make log                # the last LOG_LINES (100) lines of each walk's Railway log; SERVICE=Moses for one walk
 make log-jermain        # follow one walk's Railway log like tail -f (make log-moses for the other); Ctrl-C stops
 make release-check     # list every reason this checkout can't be released as VERSION (publishes nothing)
@@ -395,7 +395,8 @@ Kotest `StringSpec` on both targets. A spec in `src/commonTest` (`ReasonRuleTest
 - `ReleaseTargetsTest` (no database) runs the Makefile's `release-check`, `release-github`, and `release-promote` in a
   scratch repository, with stand-ins for `gh` and `docker` first on its path, so it publishes nothing. It checks that
   they refuse a version whose tag is on another commit, and tell a GitHub, an origin, or a Docker Hub they can't read
-  from a missing release, tag, or image.
+  from a missing release, tag, or image, and that `release-check` refuses a Docker that can't build for each of
+  `DOCKER_PLATFORMS` (it has lost its amd64 emulator before, which only the push, the last step, would meet).
 - `SlideContentTest` walks both real decks from the root and fails on a path name that does not find its slide, a
   slide shared between two parents, a go-back past the root, a missing image, an image whose `alt` is empty or `Pic`,
   or a success slide whose title differs from the deck's (the summary page counts successes by that title).
@@ -524,8 +525,8 @@ compare `develop`'s counts before and after a merge. The issues left there are d
   origin, not HEAD, so a merge to `develop` during the release neither blocks it nor reaches `master`. The image's user
   owns neither `/app` nor the jar. The Gradle wrapper checks the distribution's `distributionSha256Sum`; `make
   upgrade-wrapper` fetches the new one from Gradle. The docs site builds with `uv sync --locked`, and `website.yml` also
-  runs when the Makefile changes. `/version` ends with the server's start (`Started: <instant>`), which `make
-  railway-restart` waits on to change.
+  runs when the Makefile changes. `/version` ends with the server's start (`Started: <instant>`), which `make restart`
+  waits on to change.
 - There is no Procfile. Both Railway services run the Docker image, whose `ENTRYPOINT` starts the jar with no
   arguments; a host that builds from source starts `java -jar build/libs/history-walk.jar` itself. Either way the port
   is the platform's `PORT` when it sets one, else 8080 (`application.yaml`, `"$PORT:8080"`), and a `-port=...`

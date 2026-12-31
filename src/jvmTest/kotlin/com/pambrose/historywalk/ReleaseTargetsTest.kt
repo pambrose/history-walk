@@ -24,6 +24,7 @@ class ReleaseTargetsTest : StringSpec() {
       val work = folder.resolve(WORK).apply { mkdirs() }
       File("Makefile").copyTo(work.resolve("Makefile"))
       work.resolve("gradle.properties").writeText("version=$VERSION\n")
+      work.resolve("Dockerfile").writeText("FROM scratch\n")
       work.resolve("RELEASE_NOTES.md").writeText("## History Walk $VERSION\n\nNotes.\n")
       bash(work, HISTORY)
     }
@@ -87,6 +88,18 @@ class ReleaseTargetsTest : StringSpec() {
       signedOut shouldContain BAD_CREDENTIALS
     }
 
+    // The push comes last, after the clean build and every test, so Docker's lost emulator has to show up here
+    "release-check refuses a Docker that can't build for a platform the push needs" {
+      Checkout().make(RELEASE_CHECK).output shouldNotContain CANNOT_BUILD
+
+      val unemulated = Checkout(build = NO_AMD64).refuses(RELEASE_CHECK, "$CANNOT_BUILD linux/amd64")
+      unemulated shouldContain WRONG_FORMAT
+      unemulated shouldNotContain "$CANNOT_BUILD linux/arm64"
+
+      val stopped = Checkout(image = "exit 1", build = "exit 1").refuses(RELEASE_CHECK, "Docker is not running")
+      stopped shouldNotContain CANNOT_BUILD
+    }
+
     // develop takes no direct push, an administrator's included
     "release-check sends an unpushed commit through a pull request" {
       val checkout = Checkout()
@@ -98,11 +111,13 @@ class ReleaseTargetsTest : StringSpec() {
     }
   }
 
-  // A checkout of develop, one commit past master. releaseList is the shell gh runs when asked for the releases, and
-  // image the shell docker runs when asked for the commit the image was built from: the checkout's, unless given.
+  // A checkout of develop, one commit past master. releaseList is the shell gh runs when asked for the releases, build
+  // the shell docker runs when asked to build, and image the shell it runs for anything else, such as the commit the
+  // image was built from: the checkout's, unless given.
   private inner class Checkout(
     releaseList: String = UNRELEASED,
     image: String = "git rev-parse develop",
+    build: String = "exit 0",
   ) {
     private val folder = createTempDirectory(scratch.toPath()).toFile().also { template.copyRecursively(it) }
     private val work = folder.resolve(WORK)
@@ -111,7 +126,7 @@ class ReleaseTargetsTest : StringSpec() {
 
     init {
       standIn("gh", gh(releaseList))
-      standIn("docker", "#!/bin/sh\n$image\n")
+      standIn("docker", docker(image, build))
     }
 
     fun git(script: String) = bash(work, script)
@@ -167,6 +182,18 @@ class ReleaseTargetsTest : StringSpec() {
     esac
     """.trimIndent()
 
+  private fun docker(
+    image: String,
+    build: String,
+  ): String =
+    """
+    #!/bin/sh
+    case "$1 $2" in
+      "buildx build") $build ;;
+      *) $image ;;
+    esac
+    """.trimIndent()
+
   private companion object {
     private const val WORK = "work"
     private const val VERSION = "1.0.0"
@@ -181,6 +208,11 @@ class ReleaseTargetsTest : StringSpec() {
     private const val NO_TAG = "origin has no tag $VERSION"
     private const val RELEASE_EXISTS = "GitHub already has a release $VERSION"
     private const val RELEASE_UNKNOWN = "could not ask GitHub for release $VERSION"
+    private const val CANNOT_BUILD = "Docker could not run a build step for"
+    private const val WRONG_FORMAT = "exec /bin/sh: exec format error"
+
+    // What docker does when asked to build and it has no emulator for amd64
+    private const val NO_AMD64 = "case \"$*\" in *linux/amd64*) echo '#5 0.160 $WRONG_FORMAT' >&2; exit 1 ;; esac"
 
     // What gh does when asked for the releases: it finds none, finds VERSION, or can't ask
     private const val UNRELEASED = "exit 0"

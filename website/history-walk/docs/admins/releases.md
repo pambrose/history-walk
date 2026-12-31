@@ -25,12 +25,16 @@ Two numbers in `gradle.properties` describe a release:
    can't be released yet: a dirty tree, another branch, a commit not on GitHub, a missing changelog or release-notes
    section, the version's tag on another commit, a GitHub release that already exists, CI that hasn't passed for the
    commit (the Tests, Lint, Docker Image, and Security workflows must all have run, the Security workflow's scans of the
-   image and of the client's npm lock included), Docker not running, or the version already on Docker Hub. Two more come
-   of the two branches:
+   image and of the client's npm lock included), Docker not running or not able to build for both amd64 and arm64, or
+   the version already on Docker Hub. Two more come of the two branches:
     - `master` has a commit `develop` lacks, so it can't fast-forward to the release: merge the
       [hotfix](#hotfixes) back first.
     - A scan last passed more than 7 days ago. The weekly scan runs on `master`, so a commit on `develop` is scanned
       only when it is pushed. `gh workflow run security.yml --ref develop` scans it again.
+
+    If it says Docker could not run a build step, with an `exec format error`, Docker has lost the emulator it runs the
+    other processor's programs with. Restart Docker Desktop, which stops the containers it is running, or select a
+    builder with an emulator of its own (`docker buildx create --use`), which the push then uses. Then check again.
 
     It also names each pull request merged since the last release that GitGuardian did not pass, which is how it reports
     a secret. Read GitGuardian's check on each. Replace a real secret, since it is public by then; once you have, or if
@@ -55,7 +59,7 @@ Two numbers in `gradle.properties` describe a release:
    the release is deleted. Its title and notes can still be edited. Fix a bad release with a new version.
    The same goes for a tag with no release. Only an administrator can create a tag, and nobody can move or delete one,
    so a version tag pushed to the wrong commit uses up its number: bump the version.
-4. Deploy each walk: on Railway, `make railway-redeploy` pulls the new image and waits until each walk reports the new
+4. Deploy each walk: on Railway, `make deploy` pulls the new image and waits until each walk reports the new
    version. Each deployment migrates its database as it starts, so when the release notes list a migration that moves
    stored data (1.3.0's `V005` moves saved places to renamed slides), take a [backup](database.md) of each walk's
    database first, and deploy outside class time.

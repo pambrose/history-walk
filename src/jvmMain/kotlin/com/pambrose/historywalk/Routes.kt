@@ -223,7 +223,7 @@ object Routes {
     }
 
     // The release, and when this server process started: a restart changes the second part even when it runs the same
-    // release, which is how make railway-restart tells that a walk has restarted rather than still answering as before
+    // release, which is how make restart tells that a walk has restarted rather than still answering as before
     get("version") {
       call.respondText("${HistoryWalkServer::class.versionDesc()} Started: $STARTED", Plain)
     }

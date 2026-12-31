@@ -104,7 +104,7 @@ ZENSICAL     := $(abspath website/.venv/bin/zensical)
 		log log-jermain log-moses _follow-log \
 		website-env website-serve website-build website-clean \
 		upgrade-site versions versions-all \
-		upgrade-wrapper railway-restart railway-redeploy railway-versions served-version
+		upgrade-wrapper restart deploy served-versions served-version
 
 ##@ General
 
@@ -418,6 +418,9 @@ endef
 # end with the **Full Changelog** link. A tag on Docker Hub can be pushed over, so a VERSION already there is refused.
 # The release must be one master can fast-forward to (release-promote), so origin/master must be an ancestor of HEAD:
 # after a hotfix, merge master into develop first.
+# The push builds the image for each of DOCKER_PLATFORMS, and Docker emulates those that aren't this machine's. It can
+# lose its emulator while it runs, and still list the platform, so a step of each is run here, on the Dockerfile's base
+# image: the push comes last, after the clean build and every test, which use this machine's platform alone.
 # The check runs named Dependabot are left out: they are Dependabot's own update jobs, which attach to master's commits
 # but are not CI, and fail for reasons the commit does not cause (it cannot update .kotlin-js-store/yarn.lock, which has
 # no package.json beside it; Kotlin writes that at build time).
@@ -443,7 +446,15 @@ release-check: ## Fail, listing every reason, unless this checkout is fit to rel
 	else echo "$$notes" | grep -q '\*\*Full Changelog\*\*' \
 		|| problem "RELEASE_NOTES.md's $(VERSION) section has no **Full Changelog** link"; fi; \
 	$(call CHECK_UNRELEASED,$$(git rev-parse HEAD)); \
-	docker info >/dev/null 2>&1 || problem "Docker is not running: make ci and the push need it"; \
+	if docker info >/dev/null 2>&1; then \
+		for platform in $$(echo "$(DOCKER_PLATFORMS)" | tr ',' ' '); do \
+			out=$$({ grep -m1 '^FROM ' Dockerfile; echo 'RUN true'; } | docker buildx build --no-cache \
+				--platform "$$platform" --output type=cacheonly - 2>&1) \
+				|| problem "Docker could not run a build step for $$platform, which the push needs:" \
+					"$$(echo "$$out" | grep -oE 'exec [^ ]+: exec format error|^ERROR.*' | head -1)." \
+					"An exec format error means Docker has lost its emulator: restart Docker Desktop"; \
+		done; \
+	else problem "Docker is not running: make ci and the push need it"; fi; \
 	if checks=$$(gh api "repos/{owner}/{repo}/commits/$$(git rev-parse HEAD)/check-runs" --paginate \
 			--jq '$(CHECK_RUNS_JQ)' 2>/dev/null); then \
 		runs=$$(echo "$$checks" | grep -v '^passed-days-ago '); \
@@ -617,7 +628,7 @@ release-promote: ## Fast-forward master to VERSION's release, e.g. to finish a m
 		echo "Fast-forwarded $(RELEASED_BRANCH) to $$(git rev-parse --short "$$tagged"), the $(VERSION) release"; \
 	fi
 	@echo "Still by hand:"; \
-	echo "  1. Redeploy each walk from the new image: make railway-redeploy (it waits until each reports $(VERSION))."; \
+	echo "  1. Redeploy each walk from the new image: make deploy (it waits until each reports $(VERSION))."; \
 	echo "  2. Behind Cloudflare: make served-version PUBLIC_URL=... ORIGIN_URL=..."; \
 	[ "$(RELEASE_BRANCH)" != "$(RELEASED_BRANCH)" ] \
 		|| echo "  3. Merge $(RELEASED_BRANCH) into develop, through a branch of develop and a merge commit (the docs site's" \
@@ -679,18 +690,18 @@ upgrade-wrapper: ## Upgrade the Gradle wrapper (pick the version with GRADLE_VER
 ##@ Railway
 
 # Restarts the latest deployment of each of RAILWAY_SERVICES, as it is: nothing is rebuilt or pulled, so a newly pushed
-# image is not picked up (make railway-redeploy does that). Each walk is down for the few seconds it takes to start, so
+# image is not picked up (make deploy does that). Each walk is down for the few seconds it takes to start, so
 # avoid class time. The CLI can return before the old process stops, so /ping alone could be answered by the process
 # being replaced. /version also says when the server started, so this reads it from each of RAILWAY_URLS before
 # restarting, then waits, up to two minutes each, until it changes, and shows it. Needs the Railway CLI, signed in
 # (railway login); the project and services are named, so no railway link is needed.
-railway-restart: ## Restart the Jermain and Moses services on Railway (no rebuild), then wait for each to restart
-	@command -v railway >/dev/null || { echo "railway-restart: the Railway CLI is not installed" >&2; exit 1; }
+restart: ## Restart the Jermain and Moses services on Railway (no rebuild), then wait for each to restart
+	@command -v railway >/dev/null || { echo "restart: the Railway CLI is not installed" >&2; exit 1; }
 	@befores=$$(for u in $(RAILWAY_URLS); do printf '%s\t%s\n' "$$u" "$$(curl -s -m 5 "$$u/version")"; done); \
 	for s in $(RAILWAY_SERVICES); do \
 		echo "Restarting $$s"; \
 		railway restart --project $(RAILWAY_PROJECT) --environment $(RAILWAY_ENVIRONMENT) --service "$$s" --yes \
-			|| { echo "railway-restart: could not restart $$s" >&2; exit 1; }; \
+			|| { echo "restart: could not restart $$s" >&2; exit 1; }; \
 	done; \
 	for u in $(RAILWAY_URLS); do \
 		before=$$(printf '%s\n' "$$befores" | awk -F '\t' -v u="$$u" '$$1 == u { print $$2 }'); \
@@ -711,18 +722,18 @@ railway-restart: ## Restart the Jermain and Moses services on Railway (no rebuil
 # (org.opencontainers.image.version on DOCKER_REPO:latest), and says so if that is not this checkout's VERSION, which
 # make release has yet to publish. The old deployment can answer until the new one is up, so /ping cannot tell which is
 # running; instead it waits, up to five minutes each, until every RAILWAY_URLS reports that version at /version.
-railway-redeploy: ## Redeploy Jermain and Moses on Railway from the newest Docker Hub image, then wait for its version
-	@command -v railway >/dev/null || { echo "railway-redeploy: the Railway CLI is not installed" >&2; exit 1; }
+deploy: ## Redeploy Jermain and Moses on Railway from the newest Docker Hub image, then wait for its version
+	@command -v railway >/dev/null || { echo "deploy: the Railway CLI is not installed" >&2; exit 1; }
 	@expected=$$(docker buildx imagetools inspect $(DOCKER_REPO):latest \
 		--format '{{ index (index .Image "linux/amd64").Config.Labels "org.opencontainers.image.version" }}' 2>/dev/null); \
-	[ -n "$$expected" ] || { echo "railway-redeploy: could not read the version of $(DOCKER_REPO):latest on Docker" \
+	[ -n "$$expected" ] || { echo "deploy: could not read the version of $(DOCKER_REPO):latest on Docker" \
 		"Hub; is Docker running?" >&2; exit 1; }; \
 	echo "Docker Hub's $(DOCKER_REPO):latest is $$expected"; \
 	[ "$$expected" = "$(VERSION)" ] || echo "  (this checkout is $(VERSION), which make release has not published yet)"; \
 	for s in $(RAILWAY_SERVICES); do \
 		echo "Redeploying $$s from the newest $(DOCKER_REPO) image"; \
 		railway redeploy --from-source --project $(RAILWAY_PROJECT) --environment $(RAILWAY_ENVIRONMENT) \
-			--service "$$s" --yes || { echo "railway-redeploy: could not redeploy $$s" >&2; exit 1; }; \
+			--service "$$s" --yes || { echo "deploy: could not redeploy $$s" >&2; exit 1; }; \
 	done; \
 	for u in $(RAILWAY_URLS); do \
 		printf '%s ' "$$u"; \
@@ -738,13 +749,13 @@ railway-redeploy: ## Redeploy Jermain and Moses on Railway from the newest Docke
 # Runs make served-version for each of RAILWAY_URLS, as PUBLIC_URL with no ORIGIN_URL (Railway serves the walks
 # directly), so it shows the client bundle each walk serves next to this checkout's VERSION. Checks every walk, then
 # fails if any one failed. Needs only curl.
-railway-versions: ## Show the client bundle version each Railway walk serves (make served-version for each)
+served-versions: ## Show the client bundle version each Railway walk serves (make served-version for each)
 	@failed=; \
 	for u in $(RAILWAY_URLS); do \
 		echo "=== $$u"; \
 		$(MAKE) --no-print-directory served-version PUBLIC_URL="$$u" ORIGIN_URL= || failed="$$failed $$u"; \
 	done; \
-	[ -z "$$failed" ] || { echo "railway-versions: served-version failed for$$failed" >&2; exit 1; }
+	[ -z "$$failed" ] || { echo "served-versions: served-version failed for$$failed" >&2; exit 1; }
 
 # Fetches the most recent LOG_LINES lines of each walk's deployment log, the server's own output: its startup lines (the
 # deck it serves, the database, the migrations), sign-ins, and errors. make log-jermain and make log-moses follow one.
