@@ -183,8 +183,8 @@ make release         # asks about those commits, runs make advisories and make c
 ```
 
 The GitHub release is tagged with the version (`X.Y.Z`), titled with a `v` (`vX.Y.Z`), and takes its notes from the
-version's section of `RELEASE_NOTES.md`. Then `make railway-redeploy` deploys both walks on Railway from the new image,
-and waits until each reports the new version.
+version's section of `RELEASE_NOTES.md`. Then `make deploy` deploys both walks on Railway from the new image, and waits
+until each reports the new version.
 
 `make log` prints the last 100 lines of each walk's Railway log (`SERVICE=Moses` for one walk, `LOG_LINES=500` for
 more). `make log-jermain` and `make log-moses` follow one walk's log like `tail -f`: its last 10 lines, then each new

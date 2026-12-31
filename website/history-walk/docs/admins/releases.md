@@ -59,7 +59,7 @@ Two numbers in `gradle.properties` describe a release:
    the release is deleted. Its title and notes can still be edited. Fix a bad release with a new version.
    The same goes for a tag with no release. Only an administrator can create a tag, and nobody can move or delete one,
    so a version tag pushed to the wrong commit uses up its number: bump the version.
-4. Deploy each walk: on Railway, `make railway-redeploy` pulls the new image and waits until each walk reports the new
+4. Deploy each walk: on Railway, `make deploy` pulls the new image and waits until each walk reports the new
    version. Each deployment migrates its database as it starts, so when the release notes list a migration that moves
    stored data (1.3.0's `V005` moves saved places to renamed slides), take a [backup](database.md) of each walk's
    database first, and deploy outside class time.

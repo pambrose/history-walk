@@ -45,17 +45,17 @@ A Railway service runs the same jar or image with the same variables:
   same URI to the Google client. It must start with `https://`.
 - Keep a copy of the service's variables outside the repository. `secrets/` is gitignored for this, such as
   `secrets/railway.env`.
-- `make railway-restart` restarts the **Jermain** and **Moses** services with the
+- `make restart` restarts the **Jermain** and **Moses** services with the
   [Railway CLI](https://docs.railway.com/guides/cli) (`railway login` once), then waits for each walk's `/version` to
   show a new start time, and shows it. It restarts the deployment as it is, rebuilding and pulling nothing, and each
   walk is down for the few seconds it takes to start. `RAILWAY_PROJECT`, `RAILWAY_SERVICES`, and `RAILWAY_URLS` override the
   project and services.
-- `make railway-redeploy` deploys both services again from their source, pulling the newest `pambrose/history-walk`
+- `make deploy` deploys both services again from their source, pulling the newest `pambrose/history-walk`
   image from Docker Hub (`railway redeploy --from-source`; a plain `railway redeploy`, like a restart, reuses the image
   it has). Run it after `make release`. It first reads the version of the image it will pull (the version label on
   `pambrose/history-walk:latest`), and notes when that isn't the version in `gradle.properties` (a release not yet
   published). It then waits, up to five minutes each, until each walk's `/version` reports that version.
-- `make railway-versions` runs `make served-version` for each walk (`RAILWAY_URLS`), showing the client bundle version
+- `make served-versions` runs `make served-version` for each walk (`RAILWAY_URLS`), showing the client bundle version
   it serves beside the version in `gradle.properties`, and fails if a walk's bundle can't be read. It needs only
   `curl`, not the Railway CLI.
 - `make log` prints the last 100 lines of each walk's log; `SERVICE=` picks one walk and `LOG_LINES=` sets the count.
