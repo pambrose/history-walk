@@ -451,8 +451,8 @@ release-check: ## Fail, listing every reason, unless this checkout is fit to rel
 			out=$$({ grep -m1 '^FROM ' Dockerfile; echo 'RUN true'; } | docker buildx build --no-cache \
 				--platform "$$platform" --output type=cacheonly - 2>&1) \
 				|| problem "Docker could not run a build step for $$platform, which the push needs:" \
-					"$$(echo "$$out" | grep -E 'exec format error|^ERROR' | head -1). An exec format error means Docker has" \
-					"lost its emulator: restart Docker Desktop"; \
+					"$$(echo "$$out" | grep -oE 'exec [^ ]+: exec format error|^ERROR.*' | head -1)." \
+					"An exec format error means Docker has lost its emulator: restart Docker Desktop"; \
 		done; \
 	else problem "Docker is not running: make ci and the push need it"; fi; \
 	if checks=$$(gh api "repos/{owner}/{repo}/commits/$$(git rev-parse HEAD)/check-runs" --paginate \
